@@ -1,4 +1,4 @@
-"""SPDX-License: MIT; Project VUT; (C) Frank-Rene Schaefer
+"""SPDX-License: MIT; Project HWUT; (C) Frank-Rene Schaefer
 ______________________________________________________________________________
 
 PURPOSE: Parse the HOCON subset of the specification language into the
