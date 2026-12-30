@@ -2,8 +2,8 @@
     bash        1 file(s): nothing
     c           2 file(s): nothing
     cpp         2 file(s): nothing
-    erlang      2 file(s): nothing
-    fortran     1 file(s): hwut_text
+    erlang      3 file(s): nothing
+    fortran     2 file(s): nothing
     go          1 file(s): nothing
     guile       1 file(s): nothing
     haskell     1 file(s): nothing
@@ -12,9 +12,9 @@
     perl        1 file(s): nothing
     powershell  1 file(s): nothing
     prolog      1 file(s): nothing
-    python      2 file(s): nothing
+    python      1 file(s): nothing
     rust        1 file(s): nothing
     verilog     2 file(s): nothing
-    vhdl        2 file(s): hwut_vhpi
-## ports whose parser names nothing of hwut's support: 15 of 17
+    vhdl        4 file(s): nothing
+## ports whose parser names nothing of hwut's support: 17 of 17
 <hwut-end>

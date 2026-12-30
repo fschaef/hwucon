@@ -232,3 +232,13 @@ __marimo__/
 **/hwut.log
 **/*.exe
 *.tmp
+
+# what the ports' builds leave beside their pages
+libs/*/TEST/build-*
+libs/*/TEST/*.o.d
+libs/*/TEST/*.classes
+libs/*/TEST/*.work
+libs/*/TEST/*.exe.obj
+libs/*/TEST/*.exe.tmp
+libs/*/TEST/*.exe.d
+libs/*/TEST/.gocache

@@ -1,0 +1,62 @@
+name: census
+#  THE CENSUS: every page of this repository, run by the hwut that
+#  'adm/requirements.txt' names, from PyPI. The pages of the reference run on
+#  the runner itself; those of the sixteen ports are built and run in hwut's
+#  development container, whose image 'adm/dev-image.txt' names.
+#
+#  It answers ONE question: is this state green.
+#
+#  Started by hand, by a push to 'main', or by a push to a branch
+#  'census/<anything>':
+#      git push origin HEAD:census/try
+on:
+  push:
+    branches: ["main", "census/**"]
+  workflow_dispatch:
+concurrency:
+  group: census-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  census:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: hwut, from PyPI
+        run: python3 -m pip install -r adm/requirements.txt
+      - name: the development container's image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          podman pull -q "$(cat adm/dev-image.txt)"
+      - name: hwut's runner for every port
+        #  Written into 'build/', which is not tracked: the tree stays the
+        #  commit's.
+        run: sh adm/support.sh all
+      - name: run
+        #  The run's exit is kept, not obeyed: the list of what is red is
+        #  wanted where cases are red, and the last step judges.
+        run: |
+          set +e
+          hwut.run --no-colour --plain > "$RUNNER_TEMP/census.txt" 2>&1
+          echo "exit=$?" > "$RUNNER_TEMP/exit.txt"
+          set -e
+          grep "RESULTS" "$RUNNER_TEMP/census.txt" | tail -1
+          grep "^NOTE: toolbox\|^NOTE: verdicts" "$RUNNER_TEMP/census.txt" || true
+          hwut.report.list --fail || true
+          git status -s
+      - name: the verdict
+        run: |
+          cat "$RUNNER_TEMP/exit.txt"
+          grep -q "^exit=0$" "$RUNNER_TEMP/exit.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: census
+          path: ${{ runner.temp }}/census.txt

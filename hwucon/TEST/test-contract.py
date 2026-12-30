@@ -113,7 +113,7 @@ def port_file_db(port):
         #  What a run leaves is no file of the port: Python's cache holds
         #  'hwucon.cpython-*.pyc' once the port was imported.
         name_list[:] = sorted(n for n in name_list
-                              if n not in ("TEST", "__pycache__"))
+                              if n not in ("TEST", "__pycache__", "ebin"))
         file_list = [n for n in file_list if not n.endswith(BUILT_SUFFIXES)]
         for name in sorted(file_list) + name_list:
             stem = name.split(".")[0]
