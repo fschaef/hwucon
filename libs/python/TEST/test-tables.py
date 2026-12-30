@@ -48,7 +48,7 @@ ______________________________________________________________________________
 import sys
 from config import HwutRunner                                # noqa: F401
 
-from hwut.support.test_writing.python.hwucon import (parse,
+from hwucon import (parse,
                                                      ListNode, ObjectNode)
 
 

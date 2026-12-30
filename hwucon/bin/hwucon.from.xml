@@ -7,5 +7,5 @@ HERE=$(dirname "$(readlink -f "$0")")
 #  PYTHONPATH -- the POSIX form, which the system's Python is handed as
 #  its own (intend/59 N-28).
 case "$HERE" in ?:*) HERE=$(cygpath -u "$HERE") ;; esac
-PYTHONPATH="$HERE/../../..${PYTHONPATH:+:$PYTHONPATH}" \
-    exec python3 -m hwut.hwucon.cli from xml "$@"
+PYTHONPATH="$HERE/../..${PYTHONPATH:+:$PYTHONPATH}" \
+    exec python3 -m hwucon.cli from xml "$@"

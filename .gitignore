@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# hwut: what a run leaves, and what a build makes
+**/TEST/OUT
+**/TEST/TMP
+**/TEST/hwut-traces*
+**/BOOK/*.csv
+!**/BOOK/*[!0-9a-fA-F]*.csv
+**/BOOK/hwut-verdicts.csv
+**/hwut.log
+**/*.exe
+*.tmp

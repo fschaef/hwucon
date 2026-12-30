@@ -61,14 +61,14 @@ import random
 import sys
 
 _cur = os.path.abspath(os.path.dirname(__file__))
-while os.path.basename(_cur) != "hwut":
+while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
     _cur = os.path.dirname(_cur)
-sys.path.insert(0, os.path.dirname(_cur))
+sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
-from hwut.hwucon.parser import (parse, ObjectNode,                 # noqa: E402
+from hwucon.parser import (parse, ObjectNode,                 # noqa: E402
                                 ListNode)
-from hwut.hwucon import plain                                     # noqa: E402
+from hwucon import plain                                     # noqa: E402
 
 #  THE MEASURE OF WORK is the stress page's: one law, one place.
 _spec = importlib.util.spec_from_file_location(

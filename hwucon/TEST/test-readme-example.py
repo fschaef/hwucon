@@ -34,13 +34,13 @@ import os
 import sys
 
 _cur = os.path.abspath(os.path.dirname(__file__))
-while os.path.basename(_cur) != "hwut":
+while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
     _cur = os.path.dirname(_cur)
-sys.path.insert(0, os.path.dirname(_cur))
+sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
-from hwut.hwucon.parser import parse                           # noqa: E402
-from hwut.hwucon import plain                                      # noqa: E402
+from hwucon.parser import parse                           # noqa: E402
+from hwucon import plain                                      # noqa: E402
 
 README = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
                       "README.txt")

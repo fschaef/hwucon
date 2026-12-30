@@ -106,9 +106,9 @@ import os
 import sys
 
 _cur = os.path.abspath(os.path.dirname(__file__))
-while os.path.basename(_cur) != "hwut":
+while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
     _cur = os.path.dirname(_cur)
-sys.path.insert(0, os.path.dirname(_cur))
+sys.path.insert(0, _cur)
 
 import math                                                       # noqa: E402
 import random                                                     # noqa: E402
@@ -116,9 +116,9 @@ import re                                                         # noqa: E402
 import signal                                                     # noqa: E402
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
-from hwut.hwucon import parser as _parser                         # noqa: E402
-from hwut.hwucon.parser import ObjectNode, ListNode               # noqa: E402
-from hwut.hwucon import plain                                     # noqa: E402
+from hwucon import parser as _parser                         # noqa: E402
+from hwucon.parser import ObjectNode, ListNode               # noqa: E402
+from hwucon import plain                                     # noqa: E402
 
 #  A SAFETY NET, NO STATEMENT (ruled 2026-12-25, 2026-12-26): the wall clock
 #  stops a parse that never ends; it measures no speed. 100 000 entries take

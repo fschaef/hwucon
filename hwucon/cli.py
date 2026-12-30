@@ -237,7 +237,7 @@ def main(argv=None, stdin=None, stdout=None, stderr=None):
     argv   = sys.argv[1:] if argv is None else argv
     stdin, stdout, stderr = stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
     if len(argv) < 2 or argv[0] not in ("to", "from") or argv[1] not in NAME_TUPLE:
-        stderr.write("usage: python3 -m hwut.hwucon.cli to|from %s [options] [<file>] [-o <file>]\n"
+        stderr.write("usage: python3 -m hwucon.cli to|from %s [options] [<file>] [-o <file>]\n"
                      % "|".join(NAME_TUPLE))
         return 2
     direction, name = argv[0], argv[1]

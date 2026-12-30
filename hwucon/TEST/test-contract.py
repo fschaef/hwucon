@@ -35,12 +35,12 @@ import re
 import sys
 
 _cur = os.path.abspath(os.path.dirname(__file__))
-while os.path.basename(_cur) != "hwut":
+while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
     _cur = os.path.dirname(_cur)
-sys.path.insert(0, os.path.dirname(_cur))
+sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
-from hwut import hwucon                                              # noqa: E402
+import hwucon                                              # noqa: E402
 
 PACKAGE = os.path.dirname(os.path.abspath(hwucon.__file__))
 
@@ -95,7 +95,7 @@ def test_inside():
     print("## the package takes nothing from outside itself: %s" % clean_f)
 
 
-PORTS = os.path.join(_cur, "support", "test_writing")
+PORTS = os.path.join(_cur, "libs")
 #  WHAT A BUILD LEAVES beside the sources, as 'support/.gitignore' has it: a
 #  second run on one tree finds 'erlang/hwucon.beam' of the first.
 BUILT_SUFFIXES = (".beam", ".class", ".dyn_hi", ".dyn_o", ".exe", ".hi", ".mod",

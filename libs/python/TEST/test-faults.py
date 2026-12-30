@@ -54,8 +54,8 @@ ______________________________________________________________________________
 import sys
 from config import HwutRunner                                # noqa: F401
 
-from hwut.support.test_writing.python import hwucon as _module
-from hwut.support.test_writing.python.hwucon import (parse, ListNode, ObjectNode)
+import hwucon as _module
+from hwucon import (parse, ListNode, ObjectNode)
 
 
 def banner(label):
