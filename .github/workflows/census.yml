@@ -24,7 +24,13 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
+      - name: the tree
+        #  NOT 'actions/checkout': this repository's objects are named by
+        #  SHA-256, and that action cannot fetch a commit so named (measured
+        #  2026-12-30: "couldn't find remote ref <64 digits>").
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - name: hwut, from PyPI

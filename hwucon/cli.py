@@ -269,5 +269,17 @@ def main(argv=None, stdin=None, stdout=None, stderr=None):
     return 0
 
 
+def _face(direction, name):
+    """RETURN: a function without arguments, the face 'hwucon.<direction>.<name>'
+    of an installed package: it runs 'main' with the command line's arguments
+    and ends the process with its status."""
+    def face(): sys.exit(main([direction, name] + sys.argv[1:]))
+    return face
+
+
+to_csv,   to_hocon,   to_json,   to_toml,   to_xml   = (_face("to",   n) for n in ("csv", "hocon", "json", "toml", "xml"))
+from_csv, from_hocon, from_json, from_toml, from_xml = (_face("from", n) for n in ("csv", "hocon", "json", "toml", "xml"))
+
+
 if __name__ == "__main__":
     sys.exit(main())
