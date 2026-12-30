@@ -1,0 +1,21 @@
+## hwucon.libs c <dir>: exit 0
+WRITTEN: <dir> -- the HWUCON parser in C
+    c/hwucon.c
+    c/hwucon.h
+A PROGRAM THEN WRITES:
+    #include "hwucon.h"
+AND IS BUILT WITH:
+    cc -I<dir>/c prog.c <dir>/c/hwucon.c -lm
+## hwucon.libs go <dir>: exit 0
+WRITTEN: <dir> -- the HWUCON parser in Go
+    go/go.mod
+    go/hwucon/hwucon.go
+A PROGRAM THEN WRITES:
+    import "github.com/fschaef/hwucon/libs/go/hwucon"
+AND IS BUILT WITH:
+    in your go.mod:  replace github.com/fschaef/hwucon/libs/go => <dir>/go
+## go/go.mod
+module github.com/fschaef/hwucon/libs/go
+
+go 1.24
+<hwut-end>

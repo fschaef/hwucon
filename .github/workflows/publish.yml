@@ -1,0 +1,100 @@
+name: publish
+#  A RELEASE: THE TWO PACKAGES, 'hwucon' AND 'hwucon-libs', TO PyPI. In this
+#  order, and each step only over the one before:
+#
+#      1  BUILT      both wheels, from the commit ('adm/build.py')
+#      2  TRIED      in an empty environment, with no index to ask
+#                    ('adm/trial.sh'): what a wheel needs and does not carry
+#                    stops the release HERE, in the first minute -- not after
+#                    the census, at the upload (hwut's 2.0.0a3 failed exactly
+#                    there, 2026-12-30)
+#      3  CENSUS     every page of the repository, green
+#      4  UPLOADED   THOSE VERY FILES: 'pypi' builds nothing, it takes the
+#                    artifact of step 1
+#
+#  A TRIAL: 'workflow_dispatch' runs 1 to 3 on the branch chosen; nothing
+#  goes to PyPI. The wheels are the run's artifact 'dist'.
+#
+#  NO KEY STANDS HERE: PyPI trusts this workflow of this repository (a
+#  'trusted publisher' for each of the two projects, environment 'pypi').
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read           # the development container's image
+    steps:
+      - name: the tree
+        #  NOT 'actions/checkout': this repository's objects are named by
+        #  SHA-256, and that action cannot fetch a commit so named.
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: the release's name is the packages' number
+        #  'hwucon-0.1.0a1' releases 'adm/version.txt' = 0.1.0a1, nothing else.
+        if: github.event_name == 'release'
+        run: |
+          [ "$GITHUB_REF_NAME" = "hwucon-$(cat adm/version.txt)" ] || {
+              echo "the tag '$GITHUB_REF_NAME' is not 'hwucon-$(cat adm/version.txt)'"; exit 1; }
+      - name: 1 built
+        run: |
+          python3 -m venv "$RUNNER_TEMP/builder"
+          "$RUNNER_TEMP/builder/bin/pip" install -q -r adm/requirements-build.txt
+          "$RUNNER_TEMP/builder/bin/python" adm/build.py "$RUNNER_TEMP/dist"
+          ls -l "$RUNNER_TEMP/dist"
+      - name: 2 tried, in an empty environment
+        run: sh adm/trial.sh "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+      - name: nothing left in the tree
+        run: test -z "$(git status -s)" || { git status -s; exit 1; }
+      - name: hwut, from PyPI
+        run: python3 -m pip install -r adm/requirements.txt
+      - name: the development container's image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          podman pull -q "$(cat adm/dev-image.txt)"
+      - name: hwut's runner for every port
+        run: sh adm/support.sh all
+      - name: 3 the census
+        run: |
+          set +e
+          hwut.run --no-colour --plain > "$RUNNER_TEMP/census.txt" 2>&1
+          status=$?
+          set -e
+          grep "RESULTS" "$RUNNER_TEMP/census.txt" | tail -1
+          grep "^NOTE: toolbox\|^NOTE: verdicts" "$RUNNER_TEMP/census.txt" || true
+          hwut.report.list --fail || true
+          echo "census: exit $status"
+          [ $status = 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: census
+          path: ${{ runner.temp }}/census.txt
+  pypi:
+    needs: packages
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: 4 uploaded, those very files
+        uses: pypa/gh-action-pypi-publish@release/v1

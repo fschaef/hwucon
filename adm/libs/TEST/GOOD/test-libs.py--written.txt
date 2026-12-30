@@ -1,0 +1,50 @@
+bash: exit 0
+    bash/hwucon.sh
+c: exit 0
+    c/hwucon.c
+    c/hwucon.h
+cpp: exit 0
+    c/hwucon.c
+    c/hwucon.h
+    cpp/hwucon.cpp
+    cpp/hwucon.hpp
+erlang: exit 0
+    erlang/Makefile
+    erlang/hwucon.erl
+    erlang/hwucon.hrl
+fortran: exit 0
+    fortran/hwucon.f90
+    fortran/hwucon_text.f90
+go: exit 0
+    go/go.mod
+    go/hwucon/hwucon.go
+guile: exit 0
+    guile/hwucon.scm
+haskell: exit 0
+    haskell/Hwucon.hs
+java: exit 0
+    java/hwucon/Hwucon.java
+node: exit 0
+    node/hwucon.js
+perl: exit 0
+    perl/Hwucon.pm
+powershell: exit 0
+    powershell/hwucon.psm1
+prolog: exit 0
+    prolog/hwucon.pro
+rust: exit 0
+    rust/Cargo.toml
+    rust/src/hwucon.rs
+verilog: exit 0
+    c/hwucon.c
+    c/hwucon.h
+    verilog/hwucon.sv
+    verilog/hwucon_dpi.c
+vhdl: exit 0
+    c/hwucon.c
+    c/hwucon.h
+    vhdl/hwucon.vhd
+    vhdl/hwucon_vhpi.c
+    vhdl/hwucon_vhpi.h
+    vhdl/hwucon_vhpi.vhd
+<hwut-end>

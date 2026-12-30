@@ -1,0 +1,2 @@
+'hwucon.libs <language> <dir>' writes the files of that language's parser into '<dir>/<language>' -- and the C port's into '<dir>/c' where the parser stands on it --, no page and nothing a build left among them, and says what a program writes and how it is built; a language it has no parser in, and a directory that is not empty, are refused, and nothing is written.
+adm/libs/hwucon_libs/cli.py, ports.py.

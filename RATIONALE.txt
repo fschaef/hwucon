@@ -1,8 +1,32 @@
 ==============================================================================
-support/test_writing -- RATIONALE
+HWUCON -- RATIONALE
 ==============================================================================
-The results of discussions about the test-writing support of every language;
-append-only.
+The results of discussions about HWUCON, the language and its seventeen
+parsers; append-only.
+
+WHERE THE ENTRIES BELOW COME FROM. HWUCON grew inside hwut. Until 2026-12-30
+its decisions were written into hwut's 'support/test_writing/RATIONALE.txt',
+numbered T-n beside those of hwut's other test-writing support. This file IS
+that file, with its history, as it stood at hwut's commit 26c94baf when
+HWUCON left for a repository of its own (hwut's intend/67; ruled 2026-12-27:
+the history and the rationale move along).
+
+    T-3 to T-47   are HWUCON's: the language (T-4 to T-18), the place and
+                  the name of the parser (T-3, T-6, T-30, T-36, T-43), the
+                  ports and their pages (T-27 to T-29, T-32, T-33, T-35,
+                  T-37 to T-42, T-44, T-45), what the stress page proves
+                  (T-19 to T-26, T-31, T-34), the one 'parse' (T-46, T-47).
+    T-1, T-2      are hwut's -- the random stream, a fixture's root -- and
+    and T-48      stand here as history alone. Nothing in this repository
+                  answers to them.
+
+A PATH IN AN ENTRY IS hwut's OF ITS DAY: 'hwut/hwucon/' is 'hwucon/' here,
+'support/test_writing/<language>/' is 'libs/<language>/'. Rules cited as
+H-n stand in 'hwucon/README.txt'; B-n, E-n, D-n, R-n and intend/<n> are
+hwut's and stand there.
+
+FROM T-49 ON the entries are written here, and here alone: hwut's file takes
+no entry about HWUCON any more.
 
 T-1   THE RANDOM STREAM REFUSES WHAT FREEZES OR CUTS IT       (2026-12-12)
 PROBLEM   B-17 of the book writers' report (2026-12-07): every port of
@@ -1086,3 +1110,35 @@ GRAVEYARD Removing the file at the session's end alone: a session that is
           killed leaves it. A probe that merely opens twenty files: the
           collection does not come while one is open, and the old runner
           passed 900 of 900 starts.
+
+T-49  HWUCON IS A REPOSITORY OF ITS OWN, AND TWO PACKAGES (2026-12-30)
+PROBLEM   HWUCON lived inside hwut: its reference under 'hwut/hwucon', its
+          sixteen ports among hwut's test-writing support. Whoever wanted
+          the language had to take hwut.
+DECISION  Ruled 2026-12-27 and 2026-12-30. The parsers, their pages, their
+          requirements and this file left hwut at its commit 26c94baf, with
+          the history of every commit that touched them. HWUCON IS
+          INDEPENDENT: hwut and everybody else take it by 'pip install',
+          never from this repository --
+              hwucon        the reference and the converters
+              hwucon-libs   the sixteen ports as files, and the face
+                            'hwucon.libs <language> <dir>'
+          both under one number ('adm/version.txt'). THE PAGES STILL NEED
+          hwut -- it runs them, and they are linked with its runner --, and
+          take it from PyPI: 'adm/support.sh' lets the installed hwut write
+          its runner into 'build/'. A release builds both wheels, tries them
+          in an empty environment, then runs the census, then uploads those
+          very files ('publish.yml').
+COST      Two things of hwut are copied and renamed, for one program holds
+          hwut's and the parser's: Fortran's 'hwucon_text.f90', and in VHDL
+          the plumbing of the C glue ('hwucon_vhpi'). VHDL's shared library
+          keeps hwut's name, 'libhwut_vhdl.so': hwut's packages ask for it.
+          The requirement ids are new here ('REQ-n'); the names are hwut's
+          ('test_writing_support.<language>.hwucon_*'), so no page moved.
+          The Python port's module went: here the Python port is the
+          reference. This repository's objects are named by SHA-256;
+          'actions/checkout' cannot fetch such a commit, the workflows clone
+          by git.
+GRAVEYARD hwut as a git submodule, or the ports copied into hwut at each
+          release: two places for one parser again. A history begun anew:
+          ruled out, "all history, all rationale shall move along".

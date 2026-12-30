@@ -35,6 +35,15 @@ jobs:
         with: { python-version: "3.13" }
       - name: hwut, from PyPI
         run: python3 -m pip install -r adm/requirements.txt
+      - name: the two packages, built and tried in an empty environment
+        #  As 'publish.yml' does it first: a package that no longer builds or
+        #  no longer stands alone is seen at the next push, not at a release.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/builder"
+          "$RUNNER_TEMP/builder/bin/pip" install -q -r adm/requirements-build.txt
+          "$RUNNER_TEMP/builder/bin/python" adm/build.py "$RUNNER_TEMP/dist"
+          sh adm/trial.sh "$RUNNER_TEMP/dist"
+          test -z "$(git status -s)" || { git status -s; exit 1; }
       - name: the development container's image
         env:
           TOKEN: ${{ github.token }}

@@ -1,0 +1,24 @@
+## no argument: exit 2
+usage: hwucon.libs <language> <dir>
+       <language>: bash, c, cpp, erlang, fortran, go, guile, haskell, java, node, perl, powershell, prolog, rust, verilog, vhdl
+   written: nothing
+## one argument: exit 2
+usage: hwucon.libs <language> <dir>
+       <language>: bash, c, cpp, erlang, fortran, go, guile, haskell, java, node, perl, powershell, prolog, rust, verilog, vhdl
+   written: nothing
+## an option: exit 2
+usage: hwucon.libs <language> <dir>
+       <language>: bash, c, cpp, erlang, fortran, go, guile, haskell, java, node, perl, powershell, prolog, rust, verilog, vhdl
+   written: nothing
+## an unknown language: exit 1
+REFUSED: 'cobol' names no language HWUCON has a parser in -- one of: bash, c, cpp, erlang, fortran, go, guile, haskell, java, node, perl, powershell, prolog, rust, verilog, vhdl
+   written: nothing
+## python: exit 1
+REFUSED: 'python' names no language HWUCON has a parser in -- one of: bash, c, cpp, erlang, fortran, go, guile, haskell, java, node, perl, powershell, prolog, rust, verilog, vhdl; Python's is the package 'hwucon' itself
+   written: nothing
+## a directory that is not empty: exit 1
+REFUSED: '<dir>' exists and is not an empty directory -- nothing is written over
+   it holds: ['mine.txt']
+## a file of that name: exit 1
+REFUSED: '<dir>' exists and is not an empty directory -- nothing is written over
+<hwut-end>
