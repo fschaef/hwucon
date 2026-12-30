@@ -24,7 +24,7 @@
 #include <string.h>
 
 #include "hwucon.h"
-#include "hwut_vhpi.h"
+#include "hwucon_vhpi.h"
 
 /* The kinds of this file's handles: numbers no kind of 'hwut_vhpi.c' has.  */
 enum { KIND_HWUCON_DOCUMENT = 100, KIND_HWUCON_NODE, KIND_HWUCON_TABLE };
@@ -39,11 +39,11 @@ static size_t            hwucon_variant_n;
 static const HwuconNode** hwucon_given;
 static size_t            hwucon_given_n;
 
-void hwut_vhpi_hwucon_read_for(const HwutVhpi_String* names)
+void hwut_vhpi_hwucon_read_for(const HwuconVhpi_String* names)
 /* RETURN: nothing; the next parse reads for the variants 'names', which stand
  *         between ',' -- "" for none -- and no symbol table is handed in.  */
 {
-    char* copy = strdup(HwutVhpi_text(0, names));
+    char* copy = strdup(HwuconVhpi_text(0, names));
     char* p;
     while( hwucon_variant_n ) free(hwucon_variant[--hwucon_variant_n]);
     hwucon_given_n = 0;
@@ -62,7 +62,7 @@ void hwut_vhpi_hwucon_hand_in(int h)
 /* RETURN: nothing; the symbol table 'h' is handed to the next parse, behind
  *         those handed in before.                                          */
 {
-    HwuconNode* table = (HwuconNode*)HwutVhpi_object(h, KIND_HWUCON_TABLE);
+    HwuconNode* table = (HwuconNode*)HwuconVhpi_object(h, KIND_HWUCON_TABLE);
     if( ! table ) return;
     hwucon_given = realloc(hwucon_given, (hwucon_given_n + 1) * sizeof(HwuconNode*));
     hwucon_given[hwucon_given_n++] = table;
@@ -74,7 +74,7 @@ void hwut_vhpi_hwucon_fault_max(int n)
 /* RETURN: nothing; the next parse has room for 'n' faults; 0: for all.     */
 { hwucon_fault_max = n > 0 ? (size_t)n : 0; }
 
-int hwut_vhpi_hwucon_parse(const HwutVhpi_String* text, const HwutVhpi_String* file)
+int hwut_vhpi_hwucon_parse(const HwuconVhpi_String* text, const HwuconVhpi_String* file)
 /* RETURN: the handle of the parsed document -- of the characters of 'text',
  *         EACH ONE BYTE of a text file (UTF-8, or UTF-16 behind its mark),
  *         read for what 'hwut_vhpi_hwucon_read_for', '_hand_in' and
@@ -83,7 +83,7 @@ int hwut_vhpi_hwucon_parse(const HwutVhpi_String* text, const HwutVhpi_String* f
 {
     HwuconReading     reading;
     HwuconDocument*   document = calloc(1, sizeof(HwuconDocument));
-    document->file = strdup(HwutVhpi_text(1, file));
+    document->file = strdup(HwuconVhpi_text(1, file));
     HwuconFaultList_init(&document->fault);
     HwuconNameList_init(&document->triggered); HwuconNameList_init(&document->seen);
     memset(&reading, 0, sizeof(reading));
@@ -94,25 +94,25 @@ int hwut_vhpi_hwucon_parse(const HwutVhpi_String* text, const HwutVhpi_String* f
     document->document = Hwucon_parse(text->base, (size_t)text->bounds->length, document->file, &document->fault, &reading);
     while( hwucon_variant_n ) free(hwucon_variant[--hwucon_variant_n]);
     hwucon_given_n = 0; hwucon_fault_max = 0;
-    return HwutVhpi_handle_new(document, KIND_HWUCON_DOCUMENT);
+    return HwuconVhpi_handle_new(document, KIND_HWUCON_DOCUMENT);
 }
 
-static HwuconDocument* _document(int h) { return (HwuconDocument*)HwutVhpi_object(h, KIND_HWUCON_DOCUMENT); }
+static HwuconDocument* _document(int h) { return (HwuconDocument*)HwuconVhpi_object(h, KIND_HWUCON_DOCUMENT); }
 
 int hwut_vhpi_hwucon_root(int h)
 /* RETURN: a node handle of the document's root object.                     */
-{ return HwutVhpi_handle_new(_document(h)->document, KIND_HWUCON_NODE); }
+{ return HwuconVhpi_handle_new(_document(h)->document, KIND_HWUCON_NODE); }
 
 void hwut_vhpi_hwucon_free(int h)
 /* RETURN: nothing; the document, its faults and EVERY node handle are gone. */
 {
     HwuconDocument* d = _document(h);
     if( ! d ) return;
-    HwutVhpi_handles_free(KIND_HWUCON_NODE);
+    HwuconVhpi_handles_free(KIND_HWUCON_NODE);
     HwuconNode_free(d->document); HwuconFaultList_free(&d->fault);
     HwuconNameList_free(&d->triggered); HwuconNameList_free(&d->seen);
     free(d->file); free(d);
-    HwutVhpi_handle_free(h);
+    HwuconVhpi_handle_free(h);
 }
 
 int hwut_vhpi_hwucon_fault_n(int h)
@@ -130,11 +130,11 @@ void hwut_vhpi_hwucon_fault(int h, int i)
     char*  t    = malloc(size);
     snprintf(t, size, "%s\n%s\n%d\n%d\n%s", HwuconFault_to_string(f, b, size),
              f->kind == HWUCON_SYNTAX ? "syntax" : f->kind == HWUCON_REFUSED ? "refused" : "reading", f->position.line, f->position.column, f->message);
-    HwutVhpi_result_text(t);
+    HwuconVhpi_result_text(t);
     free(b); free(t);
 }
 
-static HwuconNode* _node(int h) { return (HwuconNode*)HwutVhpi_object(h, KIND_HWUCON_NODE); }
+static HwuconNode* _node(int h) { return (HwuconNode*)HwuconVhpi_object(h, KIND_HWUCON_NODE); }
 
 void hwut_vhpi_hwucon_node(int h)
 /* RETURN: nothing; the result describes the node, one field per line:
@@ -159,13 +159,13 @@ void hwut_vhpi_hwucon_node(int h)
         default:         snprintf(t + k, 2 * size + 256 - (size_t)k, "%s", repr); break;
         }
     }
-    HwutVhpi_result_text(t);
+    HwuconVhpi_result_text(t);
     free(repr); free(t);
 }
 
 int hwut_vhpi_hwucon_item(int h, int i)
 /* RETURN: a node handle of item 'i' of the list node 'h'.                  */
-{ return HwutVhpi_handle_new(_node(h)->item[i], KIND_HWUCON_NODE); }
+{ return HwuconVhpi_handle_new(_node(h)->item[i], KIND_HWUCON_NODE); }
 
 int hwut_vhpi_hwucon_entry(int h, int i)
 /* RETURN: a node handle of entry 'i' of the object node 'h'; the result is
@@ -176,9 +176,9 @@ int hwut_vhpi_hwucon_entry(int h, int i)
     size_t size = strlen(e->key) + 64;
     char*  t    = malloc(size);
     snprintf(t, size, "%d\n%d\n%s", e->key_position.line, e->key_position.column, e->key);
-    HwutVhpi_result_text(t);
+    HwuconVhpi_result_text(t);
     free(t);
-    return HwutVhpi_handle_new(e->node, KIND_HWUCON_NODE);
+    return HwuconVhpi_handle_new(e->node, KIND_HWUCON_NODE);
 }
 
 static void
@@ -191,7 +191,7 @@ _result_names(char* const* name, size_t n)
     t = malloc(size);
     t[0] = '\0';
     for(i = 0; i < n; ++i) { if( i ) strcat(t, ","); strcat(t, name[i]); }
-    HwutVhpi_result_text(t);
+    HwuconVhpi_result_text(t);
     free(t);
 }
 
@@ -203,24 +203,24 @@ void hwut_vhpi_hwucon_seen(int h)
 /* RETURN: nothing; the result is the variants the text holds a section for. */
 { _result_names(_document(h)->seen.name, _document(h)->seen.n); }
 
-static HwuconNode* _table(int h) { return (HwuconNode*)HwutVhpi_object(h, KIND_HWUCON_TABLE); }
+static HwuconNode* _table(int h) { return (HwuconNode*)HwuconVhpi_object(h, KIND_HWUCON_TABLE); }
 
 int hwut_vhpi_hwucon_givens(int h)
 /* RETURN: the handle of the document's symbol table; 0, it has none.       */
-{ HwuconNode* t = Hwucon_givens(_document(h)->document); return t ? HwutVhpi_handle_new(t, KIND_HWUCON_TABLE) : 0; }
+{ HwuconNode* t = Hwucon_givens(_document(h)->document); return t ? HwuconVhpi_handle_new(t, KIND_HWUCON_TABLE) : 0; }
 
 int hwut_vhpi_hwucon_table_new(void)
 /* RETURN: the handle of an empty symbol table of plain values.             */
-{ return HwutVhpi_handle_new(Hwucon_symbol_table(), KIND_HWUCON_TABLE); }
+{ return HwuconVhpi_handle_new(Hwucon_symbol_table(), KIND_HWUCON_TABLE); }
 
-void hwut_vhpi_hwucon_table_add(int h, const HwutVhpi_String* key, const HwutVhpi_String* kind, const HwutVhpi_String* value)
+void hwut_vhpi_hwucon_table_add(int h, const HwuconVhpi_String* key, const HwuconVhpi_String* kind, const HwuconVhpi_String* value)
 /* RETURN: nothing; 'key' names 'value' in the table: the text itself (kind
  *         "str"), or what it spells ("int", "float", "bool": "true").      */
 {
     HwuconNode*  t = _table(h);
-    const char* k = HwutVhpi_text(0, key);
-    const char* v = HwutVhpi_text(2, value);
-    switch( *HwutVhpi_text(1, kind) ) {
+    const char* k = HwuconVhpi_text(0, key);
+    const char* v = HwuconVhpi_text(2, value);
+    switch( *HwuconVhpi_text(1, kind) ) {
     case 'i': Hwucon_symbol_int(t, k, strtoll(v, NULL, 10)); break;
     case 'f': Hwucon_symbol_float(t, k, strtod(v, NULL));    break;
     case 'b': Hwucon_symbol_bool(t, k, *v == 't');           break;
@@ -235,13 +235,103 @@ void hwut_vhpi_hwucon_table_variants(int h)
 int hwut_vhpi_hwucon_table_root(int h)
 /* RETURN: a node handle of the table, an object; 'hwut_vhpi_hwucon_nodes_free'
  *         gives back it and those below it.                                */
-{ return HwutVhpi_handle_new(_table(h), KIND_HWUCON_NODE); }
+{ return HwuconVhpi_handle_new(_table(h), KIND_HWUCON_NODE); }
 
 void hwut_vhpi_hwucon_nodes_free(void)
 /* RETURN: nothing; every node handle is gone.                              */
-{ HwutVhpi_handles_free(KIND_HWUCON_NODE); }
+{ HwuconVhpi_handles_free(KIND_HWUCON_NODE); }
 
 void hwut_vhpi_hwucon_table_free(int h)
 /* RETURN: nothing; the symbol table is gone.                               */
-{ HwuconNode_free(_table(h)); HwutVhpi_handle_free(h); }
+{ HwuconNode_free(_table(h)); HwuconVhpi_handle_free(h); }
 
+/* _____________________________________________________________________________
+ *
+ * THE PLUMBING: how a VHDL string arrives, how a text goes back, the table
+ * of handles. COPIED from fschaef/hwut, 26c94baf,
+ * 'hwut/support/test_writing/vhdl/hwut_vhpi.c', and RENAMED (ruled
+ * 2026-12-27): a test is linked with hwut's runner, which brings its own,
+ * and with this parser; one program holds both.
+ * _____________________________________________________________________________
+ */
+#define ARGUMENT_SLOT_N 8
+static char*  argument_slot[ARGUMENT_SLOT_N];
+
+static const char*
+_text(int slot, const HwuconVhpi_String* s)
+/* RETURN: the characters of 's', NUL-terminated, in argument slot 'slot' --
+ *         valid until the slot is used again.                              */
+{
+    size_t n = (size_t)s->bounds->length;
+    free(argument_slot[slot]);
+    argument_slot[slot] = malloc(n + 1);
+    memcpy(argument_slot[slot], s->base, n);
+    argument_slot[slot][n] = '\0';
+    return argument_slot[slot];
+}
+
+static const char*
+_optional(int slot, const HwuconVhpi_String* s)
+/* RETURN: as '_text'; NULL where 's' is empty -- VHDL's "" for Python's None. */
+{ return s->bounds->length ? _text(slot, s) : NULL; }
+
+static char*  result;
+static size_t result_n;
+
+static void
+_result(const char* text, size_t n)
+/* RETURN: nothing; 'n' bytes of 'text' (NULL: none) are the result.        */
+{
+    free(result);
+    result   = malloc(n + 1);
+    if( n ) memcpy(result, text, n);
+    result[n] = '\0';
+    result_n  = n;
+}
+
+static void _result_text(const char* text) { _result(text ? text : "", text ? strlen(text) : 0); }
+
+int  hwucon_vhpi_result_n(void)
+/* RETURN: the length of the result.                                         */
+{ return (int)result_n; }
+
+void hwucon_vhpi_result_get(HwuconVhpi_String* out)
+/* RETURN: nothing; 'out' (as long as the result) holds the result.          */
+{ if( result_n ) memcpy(out->base, result, result_n); }
+
+#define HANDLE_MAX 4096
+static void* handle_object[HANDLE_MAX];
+static int   handle_kind[HANDLE_MAX];
+enum { KIND_FSM = 1, KIND_SCREEN, KIND_TERMINAL };  /* below 100: 'hwut_vhpi.h' */
+
+static int
+_handle_new(void* object, int kind)
+/* RETURN: a handle > 0 for 'object'; 0 where the table is full.            */
+{
+    int h;
+    for(h = 1; h < HANDLE_MAX; ++h) {
+        if( handle_object[h] ) continue;
+        handle_object[h] = object; handle_kind[h] = kind;
+        return h;
+    }
+    return 0;
+}
+
+static void*
+_object(int h, int kind)
+/* RETURN: the object of handle 'h' if it is one of 'kind'; NULL, else.     */
+{
+    if( h <= 0 || h >= HANDLE_MAX || handle_kind[h] != kind ) return NULL;
+    return handle_object[h];
+}
+
+static void _handle_free(int h) { if( h > 0 && h < HANDLE_MAX ) { handle_object[h] = NULL; handle_kind[h] = 0; } }
+
+/* THE PLUMBING, FOR A BINDING IN A FILE OF ITS OWN ('hwut_vhpi.h').         */
+const char* HwuconVhpi_text(int slot, const HwuconVhpi_String* s) { return _text(slot, s); }
+void        HwuconVhpi_result_text(const char* text)            { _result_text(text); }
+int         HwuconVhpi_handle_new(void* object, int kind)       { return _handle_new(object, kind); }
+void*       HwuconVhpi_object(int h, int kind)                  { return _object(h, kind); }
+void        HwuconVhpi_handle_free(int h)                       { _handle_free(h); }
+void        HwuconVhpi_handles_free(int kind)
+{ int h; for(h = 1; h < HANDLE_MAX; ++h) if( handle_kind[h] == kind ) _handle_free(h); }
