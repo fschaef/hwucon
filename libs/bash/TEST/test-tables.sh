@@ -18,7 +18,7 @@
 #          'python/TEST/test-tables.py', choice for choice, held against its
 #          GOOD files by '.link'.
 #______________________________________________________________________________
-source "$(dirname "$0")/../hwut_runner.sh"
+source "$(dirname "$0")/../../../build/support/bash/bash/hwut_runner.sh"
 source "$(dirname "$0")/../hwucon.sh"
 
 table_text=$'variants [ @OS [ LINUX, WINDOWS ], @T [ TCP ] ]\n'\

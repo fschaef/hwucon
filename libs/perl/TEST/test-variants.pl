@@ -20,6 +20,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/..";
+use lib "$FindBin::Bin/../../../build/support/perl/perl";
 use Time::HiRes qw(ualarm);
 use Hwut::Runner;
 use Hwucon;

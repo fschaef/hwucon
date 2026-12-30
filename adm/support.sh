@@ -26,12 +26,16 @@ for language in "$@"; do
     target="$ROOT/build/support/$language"
     [ -d "$target/$language" ] && continue
     mkdir -p "$ROOT/build/support"
-    hwut.support "$language" "$target" > /dev/null || {
+    #  WRITTEN ASIDE, THEN MOVED INTO PLACE: several builds ask at once, and
+    #  none shall see a half-written tree.
+    aside="$target.$$"
+    hwut.support "$language" "$aside" > /dev/null 2>&1 || {
         echo "adm/support.sh: 'hwut.support $language' refused" >&2; exit 1; }
     #  ONLY THE SUPPORT IS WANTED: the demonstration beside it holds tests,
     #  and no run of this repository shall find them.
-    rm -rf "$target/TEST" "$target/HWUT_ROOT"
+    rm -rf "$aside/TEST" "$aside/HWUT_ROOT"
     #  THE PARSER IS THIS REPOSITORY'S: the copy an installed hwut still
     #  carries must never be the one a page is built with.
-    find "$target" -iname '*hwucon*' -exec rm -rf {} +
+    find "$aside" -iname '*hwucon*' -exec rm -rf {} +
+    mv -T "$aside" "$target" 2> /dev/null || rm -rf "$aside"   # another was first
 done

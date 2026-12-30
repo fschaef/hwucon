@@ -18,7 +18,7 @@
 //_____________________________________________________________________________
 'use strict';
 const path = require('path');
-const { HwutRunner } = require(path.join(__dirname, '..', 'hwut_runner.js'));
+const { HwutRunner } = require(path.join(__dirname, '..', '..', '..', 'build', 'support', 'node', 'node', 'hwut_runner.js'));
 const { parse, SourceLine, ListNode, ObjectNode } = require(path.join(__dirname, '..', 'hwucon.js'));
 
 const say    = text => console.log(text);

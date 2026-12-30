@@ -23,9 +23,9 @@
 #          running past FUZZ_BOUND_S is reported as the hang and ends the
 #          page.
 #______________________________________________________________________________
-source "$(dirname "$0")/../hwut_runner.sh"
+source "$(dirname "$0")/../../../build/support/bash/bash/hwut_runner.sh"
 source "$(dirname "$0")/../hwucon.sh"
-source "$(dirname "$0")/../deterministic_random.sh"
+source "$(dirname "$0")/../../../build/support/bash/bash/deterministic_random.sh"
 
 banner() { echo; echo "--- $1 ---"; }
 

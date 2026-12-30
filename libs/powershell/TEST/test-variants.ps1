@@ -14,10 +14,10 @@
 # PURPOSE: The PowerShell port of 'python/TEST/test-variants.py', choice for
 #          choice, held against its GOOD files by '.link'.
 #_____________________________________________________________________________
-using module ../hwut_runner.psm1
-using module ../hwut_pytext.psm1
+using module ../../../build/support/powershell/powershell/hwut_runner.psm1
+using module ../../../build/support/powershell/powershell/hwut_pytext.psm1
 using module ../hwucon.psm1
-using module ../deterministic_random.psm1
+using module ../../../build/support/powershell/powershell/deterministic_random.psm1
 
 <# RETURN: nothing; a section heading on [Console]::Out. #>
 function banner([string]$label) { Out-Py ''; Out-Py "--- $label ---" }

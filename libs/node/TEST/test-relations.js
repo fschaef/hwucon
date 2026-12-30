@@ -19,9 +19,9 @@
 'use strict';
 const path = require('path');
 const vm   = require('vm');
-const { HwutRunner } = require(path.join(__dirname, '..', 'hwut_runner.js'));
+const { HwutRunner } = require(path.join(__dirname, '..', '..', '..', 'build', 'support', 'node', 'node', 'hwut_runner.js'));
 const { parse, givens, symbolTable, ListNode, ObjectNode, asUnsigned64 } = require(path.join(__dirname, '..', 'hwucon.js'));
-const { DeterministicStream } = require(path.join(__dirname, '..', 'deterministic_random.js'));
+const { DeterministicStream } = require(path.join(__dirname, '..', '..', '..', 'build', 'support', 'node', 'node', 'deterministic_random.js'));
 
 const say    = text => console.log(text);
 

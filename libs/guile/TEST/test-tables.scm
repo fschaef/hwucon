@@ -17,6 +17,7 @@
 ;;          GOOD files by '.link'.
 ;; _____________________________________________________________________________
 (add-to-load-path (string-append (dirname (canonicalize-path (current-filename))) "/.."))
+(add-to-load-path (string-append (dirname (canonicalize-path (current-filename))) "/../../../build/support/guile/guile"))
 (use-modules (hwut runner) (hwut pytext) (hwucon)
              (ice-9 match))
 

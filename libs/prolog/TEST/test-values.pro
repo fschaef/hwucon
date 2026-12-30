@@ -19,10 +19,10 @@
 %          held against its GOOD files by '.link'.
 %______________________________________________________________________________
 :- encoding(utf8).
-:- use_module('../hwut_runner.pro').
-:- use_module('../hwut_pytext.pro').
+:- use_module('../../../build/support/prolog/prolog/hwut_runner.pro').
+:- use_module('../../../build/support/prolog/prolog/hwut_pytext.pro').
 :- use_module('../hwucon.pro').
-:- use_module('../deterministic_random.pro').
+:- use_module('../../../build/support/prolog/prolog/deterministic_random.pro').
 :- use_module(library(time)).
 :- initialization(main, main).
 

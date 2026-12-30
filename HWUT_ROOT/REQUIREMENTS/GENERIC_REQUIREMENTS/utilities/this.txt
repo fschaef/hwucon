@@ -1,0 +1,1 @@
+The HWUCON parser of a port: it reads what the reference reads and says what the reference says, held against the reference's GOOD files by link. A port offers it under the name its language gives it: as a member of a module or class where the language has namespaces or classes, and with a prefix that runs from general to specific where it has none, as 'Hwucon_parse' in C.

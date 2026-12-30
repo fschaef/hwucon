@@ -16,6 +16,7 @@
 ;;          s-expression; 'show' takes it apart with '(ice-9 match)'.
 ;; _____________________________________________________________________________
 (add-to-load-path (string-append (dirname (canonicalize-path (current-filename))) "/.."))
+(add-to-load-path (string-append (dirname (canonicalize-path (current-filename))) "/../../../build/support/guile/guile"))
 (use-modules (rnrs bytevectors) (ice-9 binary-ports) (srfi srfi-1) (hwut runner) (hwut pytext) (hwucon) (hwut deterministic-random)
              (ice-9 match))
 

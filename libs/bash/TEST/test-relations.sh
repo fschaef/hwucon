@@ -18,9 +18,9 @@
 # PURPOSE: The bash port of 'python/TEST/test-relations.py', choice for
 #          choice, held against its GOOD files by '.link'.
 #______________________________________________________________________________
-source "$(dirname "$0")/../hwut_runner.sh"
+source "$(dirname "$0")/../../../build/support/bash/bash/hwut_runner.sh"
 source "$(dirname "$0")/../hwucon.sh"
-source "$(dirname "$0")/../deterministic_random.sh"
+source "$(dirname "$0")/../../../build/support/bash/bash/deterministic_random.sh"
 
 banner() { echo; echo "--- $1 ---"; }
 

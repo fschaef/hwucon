@@ -17,8 +17,8 @@
 %          GOOD files by '.link'.
 %______________________________________________________________________________
 :- encoding(utf8).
-:- use_module('../hwut_runner.pro').
-:- use_module('../hwut_pytext.pro').
+:- use_module('../../../build/support/prolog/prolog/hwut_runner.pro').
+:- use_module('../../../build/support/prolog/prolog/hwut_pytext.pro').
 :- use_module('../hwucon.pro').
 :- initialization(main, main).
 
