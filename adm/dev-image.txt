@@ -1,1 +1,1 @@
-ghcr.io/fschaef/hwut-dev:ef7daec23877b534
+ghcr.io/fschaef/hwut-dev:de8e906cb7f8296e
