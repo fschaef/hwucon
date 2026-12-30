@@ -19,7 +19,7 @@
 ! _____________________________________________________________________________
 module test_access_choices
     use, intrinsic :: iso_fortran_env, only: int64
-    use hwut_text
+    use hwucon_text
     use hwut_runner
     use hwucon
     use deterministic_random

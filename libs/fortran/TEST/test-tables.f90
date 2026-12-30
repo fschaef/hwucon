@@ -19,7 +19,7 @@
 !          The texts are Fortran literals: no escape is resolved in them.
 ! _____________________________________________________________________________
 module test_tables_choices
-    use hwut_text
+    use hwucon_text
     use hwut_runner
     use hwucon
     implicit none

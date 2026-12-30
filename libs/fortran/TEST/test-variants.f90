@@ -18,7 +18,7 @@
 ! _____________________________________________________________________________
 module test_variants_choices
     use, intrinsic :: iso_fortran_env, only: int64
-    use hwut_text
+    use hwucon_text
     use hwut_runner
     use hwucon
     use deterministic_random

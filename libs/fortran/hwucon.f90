@@ -54,7 +54,7 @@
 ! _____________________________________________________________________________
 module hwucon
     use, intrinsic :: iso_fortran_env, only: int64, real64
-    use hwut_text
+    use hwucon_text
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan, ieee_is_finite
     implicit none
     private
