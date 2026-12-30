@@ -35,7 +35,7 @@ jobs:
         with: { python-version: "3.13" }
       - name: hwut, from PyPI
         run: python3 -m pip install -r adm/requirements.txt
-      - name: the two packages, built and tried in an empty environment
+      - name: the package, built and tried in an empty environment
         #  As 'publish.yml' does it first: a package that no longer builds or
         #  no longer stands alone is seen at the next push, not at a release.
         run: |

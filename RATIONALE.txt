@@ -1142,3 +1142,16 @@ COST      Two things of hwut are copied and renamed, for one program holds
 GRAVEYARD hwut as a git submodule, or the ports copied into hwut at each
           release: two places for one parser again. A history begun anew:
           ruled out, "all history, all rationale shall move along".
+
+T-50  ONE PACKAGE: THE PORTS ARE PART OF 'hwucon' (2026-12-31)
+PROBLEM   T-49 named two packages, 'hwucon' and 'hwucon-libs', under one
+          number. Two projects on PyPI, two things to install and to keep
+          in step, for 27 files of source.
+DECISION  Ruled 2026-12-31, before anything was released: ONE package,
+          'hwucon'. It carries the reference, the converters and the
+          sixteen ports under 'hwucon/ports/<language>', and the face
+          'hwucon.libs <language> <dir>' writes one out. 'hwucon-libs' never
+          existed on PyPI. What T-49 says of it reads as of 'hwucon'.
+COST      Who wants the reference alone gets the ports too: 0.3 MB.
+GRAVEYARD 'hwucon-libs' as an extra of 'hwucon': an extra names packages,
+          and there is none to name.

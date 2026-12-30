@@ -13,9 +13,9 @@
 """SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 ______________________________________________________________________________
 
-PURPOSE: The face 'hwucon.libs <language> <dir>' of the package
-         'hwucon-libs', run from the repository (the ports taken from
-         'libs/'). The installed package is tried by 'adm/trial.sh'.
+PURPOSE: The face 'hwucon.libs <language> <dir>' of the package 'hwucon',
+         run from the repository (the ports taken from 'libs/'). The
+         installed package is tried by 'adm/trial.sh'.
 
 CHOICES: written   for every language: the files the face writes. THIS IS
                    THE LIST OF WHAT A PORT IS -- a file that comes or goes
@@ -41,10 +41,11 @@ import tempfile
 _cur = os.path.abspath(os.path.dirname(__file__))
 while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
     _cur = os.path.dirname(_cur)
-sys.path.insert(0, os.path.join(_cur, "adm", "libs"))
+sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
-from hwucon_libs import cli, ports                                    # noqa: E402
+from hwucon import libs as cli                                       # noqa: E402
+ports = cli
 
 
 def face(argument_list, target):

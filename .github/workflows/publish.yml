@@ -1,22 +1,22 @@
 name: publish
-#  A RELEASE: THE TWO PACKAGES, 'hwucon' AND 'hwucon-libs', TO PyPI. In this
-#  order, and each step only over the one before:
+#  A RELEASE: THE PACKAGE 'hwucon' TO PyPI. In this order, and each step only
+#  over the one before:
 #
-#      1  BUILT      both wheels, from the commit ('adm/build.py')
+#      1  BUILT      the wheel, from the commit ('adm/build.py')
 #      2  TRIED      in an empty environment, with no index to ask
 #                    ('adm/trial.sh'): what a wheel needs and does not carry
 #                    stops the release HERE, in the first minute -- not after
 #                    the census, at the upload (hwut's 2.0.0a3 failed exactly
 #                    there, 2026-12-30)
 #      3  CENSUS     every page of the repository, green
-#      4  UPLOADED   THOSE VERY FILES: 'pypi' builds nothing, it takes the
+#      4  UPLOADED   THAT VERY FILE: 'pypi' builds nothing, it takes the
 #                    artifact of step 1
 #
 #  A TRIAL: 'workflow_dispatch' runs 1 to 3 on the branch chosen; nothing
-#  goes to PyPI. The wheels are the run's artifact 'dist'.
+#  goes to PyPI. The wheel is the run's artifact 'dist'.
 #
 #  NO KEY STANDS HERE: PyPI trusts this workflow of this repository (a
-#  'trusted publisher' for each of the two projects, environment 'pypi').
+#  'trusted publisher' of the project 'hwucon', environment 'pypi').
 on:
   release:
     types: [published]
@@ -37,7 +37,7 @@ jobs:
         run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - name: the release's name is the packages' number
+      - name: the release's name is the package's number
         #  'hwucon-0.1.0a1' releases 'adm/version.txt' = 0.1.0a1, nothing else.
         if: github.event_name == 'release'
         run: |
@@ -96,5 +96,5 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: 4 uploaded, those very files
+      - name: 4 uploaded, that very file
         uses: pypa/gh-action-pypi-publish@release/v1

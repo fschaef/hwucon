@@ -1,8 +1,11 @@
 # SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 #
-# THE PACKAGE 'hwucon': the reference parser and the converters. It needs
-# Python 3.11 ('tomllib') and nothing else. The sixteen ports are the package
-# 'hwucon-libs' ('adm/libs', built by 'adm/build.py').
+# THE PACKAGE 'hwucon', THE ONE PACKAGE OF THIS REPOSITORY (ruled 2026-12-31):
+# the reference parser, the converters, and the sixteen ports as files with
+# the face 'hwucon.libs'. It needs Python 3.11 ('tomllib') and nothing else.
+#
+# BUILT BY 'adm/build.py', not from here directly: the ports stand under
+# 'libs/' in the repository, and the build copies them into 'hwucon/ports'.
 [build-system]
 requires      = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -10,7 +13,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name            = "hwucon"
 dynamic         = ["version"]
-description     = "HWUCON, a configuration language: the reference parser, and converters to and from JSON, TOML, XML, CSV and HOCON"
+description     = "HWUCON, a configuration language: the reference parser, converters to and from JSON, TOML, XML, CSV and HOCON, and the parser in sixteen more languages as source files"
 readme          = "README.md"
 license         = { text = "MIT" }
 authors         = [{ name = "Frank-Rene Schaefer" }]
@@ -31,13 +34,15 @@ Repository = "https://github.com/fschaef/hwucon"
 "hwucon.from.json"  = "hwucon.cli:from_json"
 "hwucon.from.toml"  = "hwucon.cli:from_toml"
 "hwucon.from.xml"   = "hwucon.cli:from_xml"
+"hwucon.libs"       = "hwucon.libs:face"
 
 [tool.setuptools]
-packages = ["hwucon"]
+packages             = ["hwucon"]
+include-package-data = true
 
-#  ONE NUMBER FOR BOTH PACKAGES (ruled 2026-12-30): 'adm/version.txt'.
+#  THE NUMBER: 'adm/version.txt'.
 [tool.setuptools.dynamic]
 version = { file = "adm/version.txt" }
 
 [tool.setuptools.package-data]
-hwucon = ["README.txt", "grammar.txt"]
+hwucon = ["README.txt", "grammar.txt", "ports/**/*"]

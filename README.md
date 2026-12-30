@@ -13,6 +13,7 @@ same in every language, fault for fault and column for column.
 | `hwucon/` | the reference parser (Python), the converters, `README.txt` (the language, rule by rule, H-n), `grammar.txt` |
 | `libs/<language>/` | the parser in C, C++, SystemVerilog, VHDL, node, Perl, Java, Go, Rust, Erlang, Guile, Haskell, Prolog, Fortran, bash, PowerShell |
 | `libs/<language>/TEST` | seven pages per language, held against the reference's GOOD files by link |
+| `editors/` | syntax colours for Vim, Emacs, VS Code, Pygments |
 | `RATIONALE.txt` | why it is as it is |
 
 ## Install
@@ -22,12 +23,47 @@ same in every language, fault for fault and column for column.
 Python 3.11 or later, nothing else. The faces `hwucon.to.json`, `.toml`,
 `.xml`, `.csv`, `.hocon` and `hwucon.from.*` convert a file.
 
-The parser in another language:
+The parser in another language comes with the same package, as source files:
 
-    pip install hwucon-libs
     hwucon.libs c ~/rig/hwucon     # writes the C port, says how to build with it
 
-Both packages carry one number and come from this repository alone.
+One package, one number, from this repository alone.
+
+## Colours in an editor
+
+`editors/` holds the syntax of HWUCON for three editors (and for Pygments).
+They colour `*.hwucon`, `hwut.conf`, `hwut-*.conf` and the `*.conf` files of a
+directory `HWUT_ROOT`; `editors/sample.hwucon` shows every form once. From a
+clone of this repository:
+
+**Vim**
+
+    cp -r editors/vim/syntax editors/vim/ftdetect ~/.vim/
+
+Neovim: the same into `~/.config/nvim/`. Any other file: `:set filetype=hwucon`.
+
+**Emacs**
+
+    mkdir -p ~/.emacs.d/lisp && cp editors/emacs/hwucon-mode.el ~/.emacs.d/lisp/
+
+and in your init file:
+
+    (add-to-list 'load-path "~/.emacs.d/lisp")
+    (require 'hwucon-mode)
+
+Any other file: `M-x hwucon-mode`.
+
+**VS Code**
+
+    cp -r editors/vscode ~/.vscode/extensions/hwut.hwucon-0.1.0
+
+and restart VS Code (VSCodium: `~/.vscode-oss/extensions`). Any other file:
+"Change Language Mode" → HWUCON. The grammar file
+`editors/vscode/syntaxes/hwucon.tmLanguage.json` is a TextMate grammar; Sublime
+Text and the JetBrains IDEs read it too.
+
+What is coloured, what is marked as wrong, and Pygments and Sphinx:
+`editors/README.txt`.
 
 ## Test
 
@@ -38,7 +74,7 @@ the ports are built in its development container (podman):
     sh adm/support.sh all      # hwut's runner for every port, into build/
     hwut.run
 
-The packages themselves, built and tried where nothing else is installed:
+The package itself, built and tried where nothing else is installed:
 
     pip install -r adm/requirements-build.txt
     python3 adm/build.py dist/ && sh adm/trial.sh dist/

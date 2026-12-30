@@ -1,0 +1,363 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "HWUCON",
+  "scopeName": "source.hwucon",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#refused"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#variant"
+    },
+    {
+      "include": "#relation"
+    },
+    {
+      "include": "#key"
+    },
+    {
+      "include": "#value"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.hwucon",
+          "match": "#.*$"
+        },
+        {
+          "name": "comment.line.double-slash.hwucon",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "refused": {
+      "patterns": [
+        {
+          "name": "invalid.illegal.binder.hwucon",
+          "match": "\\+?="
+        },
+        {
+          "name": "invalid.illegal.substitution.hwucon",
+          "match": "\\$\\{"
+        },
+        {
+          "name": "invalid.illegal.former-expression.hwucon",
+          "match": "!(?=\")"
+        },
+        {
+          "name": "invalid.illegal.word.hwucon",
+          "match": "\\b(?:yes|no|nil|none|nihil)\\b(?=[ \\t]*(?:[,}\\]#]|//|$))"
+        },
+        {
+          "name": "invalid.illegal.include.hwucon",
+          "match": "^\\s*(include)\\b(?=[ \\t]+[^:{\\[ \\t])",
+          "captures": {
+            "1": {
+              "name": "invalid.illegal.include.hwucon"
+            }
+          }
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "match": "\\b(given)\\b(?=\\.|[ \\t]*[:{])",
+          "captures": {
+            "1": {
+              "name": "keyword.other.given.hwucon"
+            }
+          }
+        },
+        {
+          "match": "\\b(variants)\\b(?=[ \\t]*[:\\[])",
+          "captures": {
+            "1": {
+              "name": "keyword.other.variants.hwucon"
+            }
+          }
+        }
+      ]
+    },
+    "variant": {
+      "name": "entity.name.tag.variant.hwucon",
+      "match": "@[A-Z0-9_]+(?:\\.[A-Z0-9_]+)*"
+    },
+    "key": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.key.hwucon",
+          "match": "[^\\s$\"{}\\[\\]:=,+#`^?!@*&\\\\>]+(?:[ \\t]+[^\\s$\"{}\\[\\]:=,+#`^?!@*&\\\\>]+)*(?=[ \\t]*[:{\\[])",
+          "captures": {
+            "0": {
+              "patterns": [
+                {
+                  "name": "punctuation.accessor.hwucon",
+                  "match": "\\."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "entity.name.tag.key.quoted.hwucon",
+          "match": "\"(?:[^\"\\\\]|\\\\.)+\"(?=[ \\t]*[:{\\[])"
+        }
+      ]
+    },
+    "value": {
+      "patterns": [
+        {
+          "include": "#text-template"
+        },
+        {
+          "include": "#template"
+        },
+        {
+          "include": "#text"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#expression"
+        },
+        {
+          "include": "#relation"
+        },
+        {
+          "include": "#constant"
+        },
+        {
+          "include": "#number"
+        }
+      ]
+    },
+    "escape": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.hwucon",
+          "match": "\\\\[nt\"\\\\]"
+        },
+        {
+          "name": "invalid.illegal.escape.hwucon",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.hwucon",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "text": {
+      "name": "string.quoted.triple.hwucon",
+      "begin": "\"\"\"",
+      "end": "\"\"\""
+    },
+    "braces": {
+      "name": "constant.character.escape.brace.hwucon",
+      "match": "\\{\\{|\\}\\}"
+    },
+    "field": {
+      "begin": "\\{(?!\\{)",
+      "end": "\\}|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.hwucon"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.end.hwucon"
+        }
+      },
+      "contentName": "variable.other.field.hwucon",
+      "patterns": [
+        {
+          "include": "#string"
+        }
+      ]
+    },
+    "template": {
+      "name": "string.interpolated.hwucon",
+      "begin": "(\\$)(\")",
+      "end": "\"|$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator.template.hwucon"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#escape"
+        },
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#field"
+        }
+      ]
+    },
+    "text-template": {
+      "name": "string.interpolated.triple.hwucon",
+      "begin": "(\\$)(\"\"\")",
+      "end": "\"\"\"",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator.template.hwucon"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#field"
+        }
+      ]
+    },
+    "expression": {
+      "name": "meta.expression.hwucon",
+      "begin": "!\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "keyword.operator.expression.begin.hwucon"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "keyword.operator.expression.end.hwucon"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#field"
+        },
+        {
+          "name": "keyword.operator.arithmetic.hwucon",
+          "match": "[-+*]"
+        },
+        {
+          "name": "punctuation.parenthesis.hwucon",
+          "match": "[()]"
+        },
+        {
+          "name": "invalid.illegal.division.hwucon",
+          "match": "/"
+        },
+        {
+          "name": "constant.numeric.integer.hwucon",
+          "match": "\\b[0-9][0-9A-Za-z_]*\\b"
+        }
+      ]
+    },
+    "relation": {
+      "name": "meta.relation.hwucon",
+      "begin": "~\\[",
+      "end": "\\]",
+      "beginCaptures": {
+        "0": {
+          "name": "keyword.operator.relation.begin.hwucon"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.list.end.hwucon"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#field"
+        },
+        {
+          "include": "#value"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "constant": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.hwucon",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.hwucon",
+          "match": "\\bnull\\b"
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.hwucon",
+          "match": "(?:[-+][ \\t]*)?\\b0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*\\b"
+        },
+        {
+          "name": "constant.numeric.binary.hwucon",
+          "match": "(?:[-+][ \\t]*)?\\b0[bB][01](?:_?[01])*\\b"
+        },
+        {
+          "name": "constant.numeric.octal.hwucon",
+          "match": "(?:[-+][ \\t]*)?\\b0[oO][0-7](?:_?[0-7])*\\b"
+        },
+        {
+          "name": "constant.numeric.roman.hwucon",
+          "match": "(?:[-+][ \\t]*)?\\b0[rR][MDCLXVI]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.hwucon",
+          "match": "(?:[-+][ \\t]*)?(?:\\b[0-9](?:_?[0-9])*\\.(?:[0-9](?:_?[0-9])*)?(?:[eE][-+]?[0-9](?:_?[0-9])*)?|\\b[0-9](?:_?[0-9])*[eE][-+]?[0-9](?:_?[0-9])*|(?<![\\w.])\\.[0-9](?:_?[0-9])*(?:[eE][-+]?[0-9](?:_?[0-9])*)?)(?![\\w.])"
+        },
+        {
+          "name": "constant.numeric.integer.hwucon",
+          "match": "(?:[-+][ \\t]*)?\\b[0-9](?:_?[0-9])*\\b(?![\\w.])"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.key-value.hwucon",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.separator.comma.hwucon",
+          "match": ","
+        },
+        {
+          "name": "punctuation.section.braces.hwucon",
+          "match": "[{}]"
+        },
+        {
+          "name": "punctuation.section.brackets.hwucon",
+          "match": "[\\[\\]]"
+        }
+      ]
+    }
+  }
+}

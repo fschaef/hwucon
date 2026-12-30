@@ -1,0 +1,60 @@
+#  Every form of HWUCON once, for looking at a highlighter. It reads
+#  without a fault up to the line 'FAULTS'; below it each line is one.
+variants [ @OS [ LINUX, WINDOWS, MACOS, BSD ] ]   // declared
+
+given {
+    root:     "/opt/rig"
+    vga_base: 0x4000_0000
+}
+given.depth: 3
+
+title:   "probe \"one\"\tand\\two\n"
+retries: 3
+ratio:   -0.5
+scale:   1_000.25e-3
+mask:    0b1010_0101
+mode:    0o755
+year:    0rMMXXVI
+verbose: true
+quiet:   false
+owner:   null
+
+log_dir:   $"{root}/log/{{kept}}"
+adr_hsync: !{ ({vga_base} + 0x10) * 2 - {depth} }
+
+base:  ["-Wall", "-O2"]
+flags: ~[ {base}, "-c" ]
+
+tool {
+    exe:   "rig"
+    shell: "sh"
+    @OS.WINDOWS { exe: $"{exe}.exe" }
+    @OS.BSD     { shell: "csh" }
+    @OS.MACOS : @OS.BSD { }
+}
+tool.timeout_sec: 30
+"a key. with dots": 1
+a key with blanks: 2
+
+port [ name, baud ] {
+    console: [ "ttyS0", 115200 ]
+    debug:   [ "ttyS1", 9600   ]
+}
+
+note: """
+    A text of several lines; a "quote" and a \ stand as written,
+    and # this is no comment.
+    """
+banner: $"""
+    Root is {root}.
+    """
+
+#  FAULTS
+old = 1
+more += 2
+env: ${HOME}
+on: yes
+off: no
+none: nil
+former: !"1 + 2"
+bad escape: "a\qb"

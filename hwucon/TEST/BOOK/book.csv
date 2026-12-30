@@ -1,4 +1,4 @@
-# vut-register 5 generation:44 apps:5 marks:0=10,1=17,2=1,3=8,4=3
+# vut-register 5 generation:48 apps:6 marks:0=10,1=17,2=1,3=8,4=3,5=3
 test;choice;stain;test_id;choice_id
 test-contract.py;inside;;4;1
 ;names;;4;0
@@ -20,6 +20,9 @@ test-formats.sh;csv-refused;;1;13
 ;to-refused;;1;2
 ;usage;;1;0
 ;variants;;1;4
+test-libs.py;refused;;5;0
+;says;;5;1
+;written;;5;2
 test-parser-stress.py;blanks;;0;5
 ;deep;;0;2
 ;growth;;0;9

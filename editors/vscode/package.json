@@ -1,0 +1,45 @@
+{
+  "name": "hwucon",
+  "displayName": "HWUCON",
+  "description": "Syntax colours for HWUCON, the configuration language of hwut",
+  "version": "0.1.0",
+  "publisher": "hwut",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "hwucon",
+        "aliases": [
+          "HWUCON",
+          "hwucon"
+        ],
+        "extensions": [
+          ".hwucon"
+        ],
+        "filenames": [
+          "hwut.conf",
+          ".hwut.conf",
+          "hwut-root.conf"
+        ],
+        "filenamePatterns": [
+          "hwut-*.conf",
+          "**/HWUT_ROOT/*.conf"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "hwucon",
+        "scopeName": "source.hwucon",
+        "path": "./syntaxes/hwucon.tmLanguage.json"
+      }
+    ]
+  }
+}

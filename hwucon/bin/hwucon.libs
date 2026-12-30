@@ -1,0 +1,8 @@
+#! /bin/sh
+# SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
+# The launcher of 'hwucon.libs' in the repository: 'hwucon/libs.py' run as a
+# module, the ports taken from 'libs/'. The installed package brings the face
+# itself.
+HERE=$(dirname "$(readlink -f "$0")")
+case "$HERE" in ?:*) HERE=$(cygpath -u "$HERE") ;; esac
+PYTHONPATH="$HERE/../..${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m hwucon.libs "$@"
