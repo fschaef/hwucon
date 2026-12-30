@@ -26,7 +26,7 @@ import (
 	"os"
 	"strings"
 
-	"hwut/support/test_writing/go/hwucon"
+	"github.com/fschaef/hwucon/libs/go/hwucon"
 	"hwut/support/test_writing/go/hwutrunner"
 	"hwut/support/test_writing/go/pytext"
 )

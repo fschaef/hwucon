@@ -23,7 +23,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use hwut::deterministic_random::DeterministicStream;
-use hwut::hwucon::{parse, Node};
+use hwucon::{parse, Node};
 use hwut::hwut_runner::HwutRunner;
 
 fn banner(label: &str) { println!("\n--- {} ---", label); }
@@ -193,7 +193,7 @@ fn test_room() {
     let text = concat!("a: 1\n", "b = 2\n", "c: yes\n", "d: [1, ${x}]\n", "e: 5\n");
     for room in [0, 1, 2, 3, 9] {
         banner(&if room == 0 { "room for every fault".to_string() } else { format!("room for {}", room) });
-        let mut reading = hwut::hwucon::Reading { fault_max: room, ..Default::default() };
+        let mut reading = hwucon::Reading { fault_max: room, ..Default::default() };
         let (document, fault_list) = parse(text, "f.hocon", Some(&mut reading));
         for fault in fault_list { println!("FAULT {}", fault); }
         println!("entries: {}", document.entry_list.len());

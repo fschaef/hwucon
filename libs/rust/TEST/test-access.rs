@@ -16,8 +16,8 @@
 //          held against its GOOD files by '.link'.
 //______________________________________________________________________________
 
-use hwut::hwucon::{givens, parse, symbol_table, Node, ObjectNode, Reading, Value};
-use hwut::hwucon::{parse_stream, ParseFault};
+use hwucon::{givens, parse, symbol_table, Node, ObjectNode, Reading, Value};
+use hwucon::{parse_stream, ParseFault};
 use hwut::hwut_runner::HwutRunner;
 use std::fmt::Write;
 

@@ -6,11 +6,16 @@
 ./libs/bash/TEST
 ./libs/c/TEST
 ./libs/cpp/TEST
+./libs/erlang/TEST
 ./libs/fortran/TEST
+./libs/go/TEST
 ./libs/guile/TEST
+./libs/haskell/TEST
+./libs/java/TEST
 ./libs/node/TEST
 ./libs/perl/TEST
 ./libs/powershell/TEST
 ./libs/prolog/TEST
 ./libs/python/TEST
+./libs/rust/TEST
 ./libs/verilog/TEST

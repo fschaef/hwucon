@@ -19,13 +19,13 @@
 %%          choice, held against its GOOD files by '.link'.
 %%_____________________________________________________________________________
 -mode(compile).
--include("../hwut_boot.hrl").
+-include("../hwucon_boot.hrl").
 -include("../hwucon.hrl").
 
 -define(Q, "\"\"\"").
 
 main(Argv) ->
-    hwut_boot(),
+    hwucon_boot(),
     hwut_runner:run(Argv, "HWUCON parser: values;",
                     #{"scalars"   => fun test_scalars/0,
                       "numbers"   => fun test_numbers/0,

@@ -37,5 +37,8 @@ for language in "$@"; do
     #  THE PARSER IS THIS REPOSITORY'S: the copy an installed hwut still
     #  carries must never be the one a page is built with.
     find "$aside" -iname '*hwucon*' -exec rm -rf {} +
+    #  Rust's crate 'hwut' names its modules in one file: the one that went
+    #  is struck there.
+    [ -f "$aside/rust/src/lib.rs" ] && sed -i '/^pub mod hwucon;/d' "$aside/rust/src/lib.rs"
     mv -T "$aside" "$target" 2> /dev/null || rm -rf "$aside"   # another was first
 done

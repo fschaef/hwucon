@@ -17,11 +17,11 @@
 %%          GOOD files by '.link'.
 %%_____________________________________________________________________________
 -mode(compile).
--include("../hwut_boot.hrl").
+-include("../hwucon_boot.hrl").
 -include("../hwucon.hrl").
 
 main(Argv) ->
-    hwut_boot(),
+    hwucon_boot(),
     hwut_runner:run(Argv, "HWUCON parser: folded tables;",
                     #{"reads"    => fun test_reads/0,
                       "variants" => fun test_variants/0,

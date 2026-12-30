@@ -1,0 +1,13 @@
+# SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
+#
+# The HWUCON parser as a crate of its own. It needs nothing but 'std'.
+[package]
+name    = "hwucon"
+version = "0.1.0-alpha.1"
+edition = "2021"
+license = "MIT"
+description = "HWUCON, a configuration language: the parser"
+repository  = "https://github.com/fschaef/hwucon"
+
+[lib]
+path = "src/hwucon.rs"

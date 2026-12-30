@@ -18,13 +18,13 @@
 %%          a process per parse, killed past it: Python's SIGALRM.
 %%_____________________________________________________________________________
 -mode(compile).
--include("../hwut_boot.hrl").
+-include("../hwucon_boot.hrl").
 -include("../hwucon.hrl").
 
 -define(Q, "\"\"\"").
 
 main(Argv) ->
-    hwut_boot(),
+    hwucon_boot(),
     hwut_runner:run(Argv, "HWUCON parser: faults;",
                     #{"refused"   => fun test_refused/0,
                       "unclosed"  => fun test_unclosed/0,

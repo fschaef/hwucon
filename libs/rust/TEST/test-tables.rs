@@ -17,7 +17,7 @@
 //          'python/TEST/test-tables.py', choice for choice, held against its
 //          GOOD files by '.link'.
 //______________________________________________________________________________
-use hwut::hwucon::{parse, Node, Reading};
+use hwucon::{parse, Node, Reading};
 use hwut::hwut_runner::HwutRunner;
 
 fn banner(label: &str) { println!("\n--- {} ---", label); }

@@ -20,7 +20,7 @@
 //          choice, held against its GOOD files by '.link'.
 //______________________________________________________________________________
 
-use hwut::hwucon::{parse, Node};
+use hwucon::{parse, Node};
 use hwut::hwut_runner::HwutRunner;
 
 fn banner(label: &str) { println!("\n--- {} ---", label); }
