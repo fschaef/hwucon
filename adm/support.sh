@@ -8,7 +8,7 @@
 #          hwut ('pip install hwut'). This script lets that hwut write its
 #          test writing support of each language named into
 #
-#              build/support/<language>/<language>
+#              build/support/<port>/<hwut's word for the language>
 #
 #          where the ports' Makefiles look for it. 'build/' is not tracked.
 #          A language that stands there already is left as it is; remove
@@ -23,14 +23,23 @@ command -v hwut.support > /dev/null || {
     echo "adm/support.sh: 'hwut.support' is not on the PATH -- pip install hwut" >&2; exit 1; }
 for language in "$@"; do
     [ "$language" = python ] && continue          # the runner is imported from the package
+    #  THE WORD hwut HAS FOR THE LANGUAGE. Two ports are named here for what
+    #  they are -- the parser's binding for a test bench, the parser itself
+    #  being C (ruled 2026-12-31) -- while the installed hwut still says
+    #  'verilog' and 'vhdl'.
+    case "$language" in
+        verilog_c_testbench) word=verilog ;;
+        vhdl_c_testbench)    word=vhdl ;;
+        *)                   word=$language ;;
+    esac
     target="$ROOT/build/support/$language"
-    [ -d "$target/$language" ] && continue
+    [ -d "$target/$word" ] && continue
     mkdir -p "$ROOT/build/support"
     #  WRITTEN ASIDE, THEN MOVED INTO PLACE: several builds ask at once, and
     #  none shall see a half-written tree.
     aside="$target.$$"
-    hwut.support "$language" "$aside" > /dev/null 2>&1 || {
-        echo "adm/support.sh: 'hwut.support $language' refused" >&2; exit 1; }
+    hwut.support "$word" "$aside" > /dev/null 2>&1 || {
+        echo "adm/support.sh: 'hwut.support $word' refused" >&2; exit 1; }
     #  ONLY THE SUPPORT IS WANTED: the demonstration beside it holds tests,
     #  and no run of this repository shall find them.
     rm -rf "$aside/TEST" "$aside/HWUT_ROOT"

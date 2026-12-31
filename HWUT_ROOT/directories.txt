@@ -18,5 +18,5 @@
 ./libs/prolog/TEST
 ./libs/python/TEST
 ./libs/rust/TEST
-./libs/verilog/TEST
-./libs/vhdl/TEST
+./libs/verilog_c_testbench/TEST
+./libs/vhdl_c_testbench/TEST

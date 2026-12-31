@@ -2,7 +2,7 @@
 #
 # THE BUILD OF THE SYSTEMVERILOG PORT'S PAGES. The parser stands on the C
 # port's ('../../c') through DPI; hwut's runner comes from the installed
-# hwut, written into 'build/support/verilog' ('adm/support.sh verilog').
+# hwut, written into 'build/support/verilog_c_testbench' ('adm/support.sh verilog_c_testbench').
 VERILATOR ?= verilator
 CC        ?= cc
 CFLAGS    ?= -std=c99 -O1 -Wall -Wextra -Wno-unused-parameter
@@ -10,8 +10,8 @@ VFLAGS    ?= --binary -j 2 -Wno-fatal -Wno-lint -Wno-style -Wno-IMPLICITSTATIC
 ROOT       = ../../..
 HWUCON     = ..
 C_HWUCON   = ../../c
-SUPPORT    = $(ROOT)/build/support/verilog/verilog
-C_SUPPORT  = $(ROOT)/build/support/verilog/c
+SUPPORT    = $(ROOT)/build/support/verilog_c_testbench/verilog
+C_SUPPORT  = $(ROOT)/build/support/verilog_c_testbench/c
 VLTSTD     = $(shell $(VERILATOR) --getenv VERILATOR_ROOT)/include/vltstd
 SV_PART    = $(SUPPORT)/hwut_pytext.sv $(SUPPORT)/hwut_runner.sv $(SUPPORT)/deterministic_random.sv \
              $(HWUCON)/hwucon.sv
@@ -30,7 +30,7 @@ test-%.exe: test-%.sv $(HWUCON)/hwucon.sv $(HWUCON)/hwucon_dpi.c $(C_HWUCON)/hwu
 	rm -rf $@.obj
 
 $(SUPPORT)/hwut_runner.sv:
-	sh $(ROOT)/adm/support.sh verilog
+	sh $(ROOT)/adm/support.sh verilog_c_testbench
 
 clean:
 	rm -rf *.exe *.exe.obj

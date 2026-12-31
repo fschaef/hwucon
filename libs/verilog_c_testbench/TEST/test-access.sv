@@ -3,9 +3,9 @@
 //     build      { framework: "make", target: "%.exe"
 //                  caps { memory_mb: 2048 } }
 //     choices {
-//         positions { requirements: ["test_writing_support.verilog.hwucon_access"] }
-//         symbol-tables     { requirements: ["test_writing_support.verilog.hwucon_access"] }
-//         sources   { requirements: ["test_writing_support.verilog.hwucon_access"] }
+//         positions { requirements: ["test_writing_support.verilog_c_testbench.hwucon_access"] }
+//         symbol-tables     { requirements: ["test_writing_support.verilog_c_testbench.hwucon_access"] }
+//         sources   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_access"] }
 //     }
 //     interactive: true
 // }

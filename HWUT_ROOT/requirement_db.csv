@@ -1,4 +1,4 @@
-# hwurq: written from HWUT_ROOT/REQUIREMENTS/ -- next ReqIF id: REQ-0162
+# hwurq: written from HWUT_ROOT/REQUIREMENTS/ -- next ReqIF id: REQ-0178
 reqif_id ; (requirement)
 REQ-0001 ; test_writing_support
 REQ-0002 ; test_writing_support.python
@@ -143,21 +143,21 @@ REQ-0140 ; test_writing_support.rust.hwucon_structure
 REQ-0141 ; test_writing_support.rust.hwucon_tables
 REQ-0142 ; test_writing_support.rust.hwucon_values
 REQ-0143 ; test_writing_support.rust.hwucon_variants
-REQ-0144 ; test_writing_support.verilog
-REQ-0145 ; test_writing_support.verilog.hwucon_access
-REQ-0146 ; test_writing_support.verilog.hwucon_faults
-REQ-0147 ; test_writing_support.verilog.hwucon_relations
-REQ-0148 ; test_writing_support.verilog.hwucon_structure
-REQ-0149 ; test_writing_support.verilog.hwucon_tables
-REQ-0150 ; test_writing_support.verilog.hwucon_values
-REQ-0151 ; test_writing_support.verilog.hwucon_variants
-REQ-0152 ; test_writing_support.vhdl
-REQ-0153 ; test_writing_support.vhdl.hwucon_access
-REQ-0154 ; test_writing_support.vhdl.hwucon_faults
-REQ-0155 ; test_writing_support.vhdl.hwucon_relations
-REQ-0156 ; test_writing_support.vhdl.hwucon_structure
-REQ-0157 ; test_writing_support.vhdl.hwucon_tables
-REQ-0158 ; test_writing_support.vhdl.hwucon_values
-REQ-0159 ; test_writing_support.vhdl.hwucon_variants
 REQ-0160 ; packages
 REQ-0161 ; packages.libs_face
+REQ-0162 ; test_writing_support.verilog_c_testbench
+REQ-0163 ; test_writing_support.verilog_c_testbench.hwucon_access
+REQ-0164 ; test_writing_support.verilog_c_testbench.hwucon_faults
+REQ-0165 ; test_writing_support.verilog_c_testbench.hwucon_relations
+REQ-0166 ; test_writing_support.verilog_c_testbench.hwucon_structure
+REQ-0167 ; test_writing_support.verilog_c_testbench.hwucon_tables
+REQ-0168 ; test_writing_support.verilog_c_testbench.hwucon_values
+REQ-0169 ; test_writing_support.verilog_c_testbench.hwucon_variants
+REQ-0170 ; test_writing_support.vhdl_c_testbench
+REQ-0171 ; test_writing_support.vhdl_c_testbench.hwucon_access
+REQ-0172 ; test_writing_support.vhdl_c_testbench.hwucon_faults
+REQ-0173 ; test_writing_support.vhdl_c_testbench.hwucon_relations
+REQ-0174 ; test_writing_support.vhdl_c_testbench.hwucon_structure
+REQ-0175 ; test_writing_support.vhdl_c_testbench.hwucon_tables
+REQ-0176 ; test_writing_support.vhdl_c_testbench.hwucon_values
+REQ-0177 ; test_writing_support.vhdl_c_testbench.hwucon_variants

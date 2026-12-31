@@ -3,13 +3,13 @@
 //     build      { framework: "make", target: "%.exe"
 //                  caps { memory_mb: 2048 } }
 //     choices {
-//         escapes   { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         operators { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         range     { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         numbers   { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         quoting   { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         scalars   { requirements: ["test_writing_support.verilog.hwucon_values"] }
-//         triple    { requirements: ["test_writing_support.verilog.hwucon_values"] }
+//         escapes   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         operators { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         range     { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         numbers   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         quoting   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         scalars   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
+//         triple    { requirements: ["test_writing_support.verilog_c_testbench.hwucon_values"] }
 //     }
 //     interactive: true
 // }

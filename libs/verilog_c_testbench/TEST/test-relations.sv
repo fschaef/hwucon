@@ -3,11 +3,11 @@
 //     build      { framework: "make", target: "%.exe"
 //                  caps { memory_mb: 2048 } }
 //     choices {
-//         own-keys  { requirements: ["test_writing_support.verilog.hwucon_relations"] }
-//         derived   { requirements: ["test_writing_support.verilog.hwucon_relations"] }
-//         template  { requirements: ["test_writing_support.verilog.hwucon_relations"] }
-//         relations         { requirements: ["test_writing_support.verilog.hwucon_relations"] }
-//         relation-faults   { requirements: ["test_writing_support.verilog.hwucon_relations"] }
+//         own-keys  { requirements: ["test_writing_support.verilog_c_testbench.hwucon_relations"] }
+//         derived   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_relations"] }
+//         template  { requirements: ["test_writing_support.verilog_c_testbench.hwucon_relations"] }
+//         relations         { requirements: ["test_writing_support.verilog_c_testbench.hwucon_relations"] }
+//         relation-faults   { requirements: ["test_writing_support.verilog_c_testbench.hwucon_relations"] }
 //     }
 //     interactive: true
 // }

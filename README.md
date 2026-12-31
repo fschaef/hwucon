@@ -11,7 +11,8 @@ same in every language, fault for fault and column for column.
 | Where | What |
 |---|---|
 | `hwucon/` | the reference parser (Python), the converters, `README.txt` (the language, rule by rule, H-n), `grammar.txt` |
-| `libs/<language>/` | the parser in C, C++, SystemVerilog, VHDL, node, Perl, Java, Go, Rust, Erlang, Guile, Haskell, Prolog, Fortran, bash, PowerShell |
+| `libs/<language>/` | the parser in C, C++, node, Perl, Java, Go, Rust, Erlang, Guile, Haskell, Prolog, Fortran, bash, PowerShell |
+| `libs/verilog_c_testbench/`, `libs/vhdl_c_testbench/` | the C parser bound to SystemVerilog (DPI) and to VHDL (VHPIDIRECT): for a test bench in simulation, measured with Verilator and with GHDL. No parser in hardware: nothing of it can be synthesised |
 | `libs/<language>/TEST` | seven pages per language, held against the reference's GOOD files by link |
 | `editors/` | syntax colours for Vim, Emacs, VS Code, Pygments |
 | `RATIONALE.txt` | why it is as it is |

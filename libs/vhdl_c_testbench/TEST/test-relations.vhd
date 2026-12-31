@@ -4,11 +4,11 @@
 --     build      { framework: "make", target: "%.exe" }
 --     execute:    "%( dev.sh ./%.exe )"
 --     choices {
---         own-keys  { requirements: ["test_writing_support.vhdl.hwucon_relations"] }
---         derived   { requirements: ["test_writing_support.vhdl.hwucon_relations"] }
---         template  { requirements: ["test_writing_support.vhdl.hwucon_relations"] }
---         relations         { requirements: ["test_writing_support.vhdl.hwucon_relations"] }
---         relation-faults   { requirements: ["test_writing_support.vhdl.hwucon_relations"] }
+--         own-keys  { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_relations"] }
+--         derived   { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_relations"] }
+--         template  { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_relations"] }
+--         relations         { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_relations"] }
+--         relation-faults   { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_relations"] }
 --     }
 --     interactive: true
 -- }

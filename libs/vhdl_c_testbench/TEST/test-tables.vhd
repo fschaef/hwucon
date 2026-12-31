@@ -4,9 +4,9 @@
 --     build      { framework: "make", target: "%.exe" }
 --     execute:    "%( dev.sh ./%.exe )"
 --     choices {
---         reads      { requirements: ["test_writing_support.vhdl.hwucon_tables"] }
---         "variants" { requirements: ["test_writing_support.vhdl.hwucon_tables"] }
---         faults     { requirements: ["test_writing_support.vhdl.hwucon_tables"] }
+--         reads      { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_tables"] }
+--         "variants" { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_tables"] }
+--         faults     { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_tables"] }
 --     }
 --     interactive: true
 -- }

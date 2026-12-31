@@ -3,7 +3,7 @@
 # THE BUILD OF THE VHDL PORT'S PAGES. The parser stands on the C port's
 # ('../../c') through VHPIDIRECT, with glue of its own ('hwucon_vhpi.*').
 # hwut's runner, and its glue, come from the installed hwut, written into
-# 'build/support/vhdl' ('adm/support.sh vhdl'). ONE shared library holds the
+# 'build/support/vhdl_c_testbench' ('adm/support.sh vhdl_c_testbench'). ONE shared library holds the
 # C of both; its name is the one hwut's packages ask for.
 GHDL      ?= ghdl
 GHDLFLAGS ?= --std=08
@@ -12,8 +12,8 @@ CFLAGS    ?= -std=c99 -O1 -Wall -Wextra -Wno-unused-parameter
 ROOT       = ../../..
 HWUCON     = ..
 C_HWUCON   = ../../c
-SUPPORT    = $(ROOT)/build/support/vhdl/vhdl
-C_SUPPORT  = $(ROOT)/build/support/vhdl/c
+SUPPORT    = $(ROOT)/build/support/vhdl_c_testbench/vhdl
+C_SUPPORT  = $(ROOT)/build/support/vhdl_c_testbench/c
 PACKAGE    = $(SUPPORT)/hwut_vhpi.vhd $(SUPPORT)/hwut_pytext.vhd $(SUPPORT)/hwut_runner.vhd \
              $(SUPPORT)/deterministic_random.vhd \
              $(HWUCON)/hwucon_vhpi.vhd $(HWUCON)/hwucon.vhd
@@ -32,7 +32,7 @@ OURS       = $(HWUCON)/hwucon.vhd $(HWUCON)/hwucon_vhpi.vhd $(HWUCON)/hwucon_vhp
 	chmod +x $@.tmp && mv $@.tmp $@
 
 $(SUPPORT)/hwut_runner.vhd:
-	sh $(ROOT)/adm/support.sh vhdl
+	sh $(ROOT)/adm/support.sh vhdl_c_testbench
 
 clean:
 	rm -rf *.exe *.exe.tmp *.work

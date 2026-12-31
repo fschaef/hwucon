@@ -4,13 +4,13 @@
 --     build      { framework: "make", target: "%.exe" }
 --     execute:    "%( dev.sh ./%.exe )"
 --     choices {
---         comments  { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         named     { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         binding   { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         blanks    { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         paths     { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         oneline   { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
---         structure { requirements: ["test_writing_support.vhdl.hwucon_structure"] }
+--         comments  { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         named     { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         binding   { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         blanks    { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         paths     { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         oneline   { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
+--         structure { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_structure"] }
 --     }
 --     interactive: true
 -- }

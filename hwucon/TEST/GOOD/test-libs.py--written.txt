@@ -35,16 +35,16 @@ prolog: exit 0
 rust: exit 0
     rust/Cargo.toml
     rust/src/hwucon.rs
-verilog: exit 0
+verilog_c_testbench: exit 0
     c/hwucon.c
     c/hwucon.h
-    verilog/hwucon.sv
-    verilog/hwucon_dpi.c
-vhdl: exit 0
+    verilog_c_testbench/hwucon.sv
+    verilog_c_testbench/hwucon_dpi.c
+vhdl_c_testbench: exit 0
     c/hwucon.c
     c/hwucon.h
-    vhdl/hwucon.vhd
-    vhdl/hwucon_vhpi.c
-    vhdl/hwucon_vhpi.h
-    vhdl/hwucon_vhpi.vhd
+    vhdl_c_testbench/hwucon.vhd
+    vhdl_c_testbench/hwucon_vhpi.c
+    vhdl_c_testbench/hwucon_vhpi.h
+    vhdl_c_testbench/hwucon_vhpi.vhd
 <hwut-end>

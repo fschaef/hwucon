@@ -32,8 +32,11 @@ ______________________________________________________________________________
 import os
 import sys
 
-#  THE PORTS THAT STAND ON THE C PORT: their parser calls 'hwucon.c'.
-ON_C_TUPLE = ("cpp", "verilog", "vhdl")
+#  THE PORTS THAT STAND ON THE C PORT: their parser calls 'hwucon.c'. Two of
+#  them are named for it (ruled 2026-12-31): what they give a test bench in
+#  simulation is a binding to the C parser, not a parser in the hardware
+#  description language -- nothing of it can be synthesised.
+ON_C_TUPLE = ("cpp", "verilog_c_testbench", "vhdl_c_testbench")
 
 #  What a build or a run leaves beside the sources.
 _LEFT_DIRECTORIES = ("TEST", "__pycache__", "ebin")
@@ -114,8 +117,8 @@ HINT_DB = {
     "powershell": ("PowerShell",    "using module {d}/hwucon.psm1",      "pwsh prog.ps1"),
     "prolog":     ("Prolog",        ":- use_module('{d}/hwucon.pro').",  "swipl prog.pro"),
     "rust":       ("Rust",          "use hwucon::parse;",                'in your Cargo.toml:  hwucon = {{ path = "{d}" }}'),
-    "verilog":    ("SystemVerilog", "import hwucon::*;",                 "verilator --binary {d}/hwucon.sv prog.sv {d}/hwucon_dpi.c {c}/hwucon.c -CFLAGS -I{c}"),
-    "vhdl":       ("VHDL",          "use work.hwucon.all;",              "cc -fPIC -shared -I{d} -I{c} -o libhwut_vhdl.so {d}/hwucon_vhpi.c {c}/hwucon.c -lm  &&  ghdl -a --std=08 {d}/hwucon_vhpi.vhd {d}/hwucon.vhd prog.vhd"),
+    "verilog_c_testbench": ("SystemVerilog test benches (the parser is C, over DPI)", "import hwucon::*;",                 "verilator --binary {d}/hwucon.sv prog.sv {d}/hwucon_dpi.c {c}/hwucon.c -CFLAGS -I{c}"),
+    "vhdl_c_testbench":    ("VHDL test benches (the parser is C, over VHPIDIRECT)", "use work.hwucon.all;",              "cc -fPIC -shared -I{d} -I{c} -o libhwut_vhdl.so {d}/hwucon_vhpi.c {c}/hwucon.c -lm  &&  ghdl -a --std=08 {d}/hwucon_vhpi.vhd {d}/hwucon.vhd prog.vhd"),
 }
 
 

@@ -4,9 +4,9 @@
 --     build      { framework: "make", target: "%.exe" }
 --     execute:    "%( dev.sh ./%.exe )"
 --     choices {
---         positions { requirements: ["test_writing_support.vhdl.hwucon_access"] }
---         symbol-tables     { requirements: ["test_writing_support.vhdl.hwucon_access"] }
---         sources   { requirements: ["test_writing_support.vhdl.hwucon_access"] }
+--         positions { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_access"] }
+--         symbol-tables     { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_access"] }
+--         sources   { requirements: ["test_writing_support.vhdl_c_testbench.hwucon_access"] }
 --     }
 --     interactive: true
 -- }

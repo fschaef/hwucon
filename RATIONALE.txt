@@ -1155,3 +1155,22 @@ DECISION  Ruled 2026-12-31, before anything was released: ONE package,
 COST      Who wants the reference alone gets the ports too: 0.3 MB.
 GRAVEYARD 'hwucon-libs' as an extra of 'hwucon': an extra names packages,
           and there is none to name.
+
+T-51  TWO PORTS ARE NAMED FOR WHAT THEY ARE: 'verilog_c_testbench', 'vhdl_c_testbench' (2026-12-31)
+PROBLEM   'libs/verilog' and 'libs/vhdl' read as a parser written in a
+          hardware description language. They are not: the parser is the C
+          port's, bound to SystemVerilog over DPI and to VHDL over
+          VHPIDIRECT. It serves a test bench in simulation -- parameters
+          and stimuli from a file instead of generics -- and nothing of it
+          can be synthesised.
+DECISION  Ruled 2026-12-31: the directory says so. 'libs/verilog_c_testbench'
+          and 'libs/vhdl_c_testbench'; the same words name them to
+          'hwucon.libs' and in the requirements. 'cpp' keeps its name: it
+          stands on the C port too, but wrapping a C library is what C++
+          does, and nobody takes it for anything else.
+COST      The underscore, not a hyphen: a requirement's name is
+          '[A-Za-z0-9_]+', and one word serves everywhere. The installed
+          hwut still says 'verilog' and 'vhdl' for its own support;
+          'adm/support.sh' holds the two words apart until hwut follows.
+GRAVEYARD Leaving the names and saying it in the README alone: the name is
+          read first, and by more people.
