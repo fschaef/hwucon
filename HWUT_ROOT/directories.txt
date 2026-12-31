@@ -6,6 +6,7 @@
 ./libs/bash/TEST
 ./libs/c/TEST
 ./libs/cpp/TEST
+./libs/csharp/TEST
 ./libs/erlang/TEST
 ./libs/fortran/TEST
 ./libs/go/TEST

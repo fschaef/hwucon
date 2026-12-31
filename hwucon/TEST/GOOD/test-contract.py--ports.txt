@@ -1,7 +1,8 @@
-## ports with a parser: 17
+## ports with a parser: 18
     bash        1 file(s): nothing
     c           2 file(s): nothing
     cpp         2 file(s): nothing
+    csharp      1 file(s): nothing
     erlang      3 file(s): nothing
     fortran     2 file(s): nothing
     go          1 file(s): nothing
@@ -16,5 +17,5 @@
     rust        1 file(s): nothing
     verilog_c_testbench 2 file(s): nothing
     vhdl_c_testbench 4 file(s): nothing
-## ports whose parser names nothing of hwut's support: 17 of 17
+## ports whose parser names nothing of hwut's support: 18 of 18
 <hwut-end>

@@ -1,7 +1,7 @@
 name: census
 #  THE CENSUS: every page of this repository, run by the hwut that
 #  'adm/requirements.txt' names, from PyPI. The pages of the reference run on
-#  the runner itself; those of the sixteen ports are built and run in hwut's
+#  the runner itself; those of the seventeen ports are built and run in hwut's
 #  development container, whose image 'adm/dev-image.txt' names.
 #
 #  It answers ONE question: is this state green.

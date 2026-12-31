@@ -105,6 +105,7 @@ HINT_DB = {
     "bash":       ("bash",          'source "{d}/hwucon.sh"',            "bash prog.sh"),
     "c":          ("C",             '#include "hwucon.h"',               "cc -I{d} prog.c {d}/hwucon.c -lm"),
     "cpp":        ("C++",           '#include "hwucon.hpp"',             "c++ -std=c++17 -I{d} -I{c} prog.cpp {d}/hwucon.cpp -x c {c}/hwucon.c -lm"),
+    "csharp":     ("C#",            "using Hwucon;",                     'in your .csproj:  <Compile Include="{d}/Hwucon.cs" />'),
     "erlang":     ("Erlang",        '-include("hwucon.hrl").',           "make -C {d}  &&  erl -pa {d}/ebin"),
     "fortran":    ("Fortran",       "use hwucon",                        "gfortran -std=f2018 {d}/hwucon_text.f90 {d}/hwucon.f90 prog.f90"),
     "go":         ("Go",            'import "github.com/fschaef/hwucon/libs/go/hwucon"',

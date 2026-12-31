@@ -92,7 +92,7 @@ that by printing, for every choice named below, the same GOOD file as the
 reference. The parsers themselves stand elsewhere for now:
 
     hwut/hwucon/parser.py                   the reference, in Python
-    hwut/support/test_writing/<language>/   the sixteen others, each with
+    hwut/support/test_writing/<language>/   the seventeen others, each with
                                             the pages named below
     hwut/support/test_writing/python/TEST/GOOD/test-<subject>.py--*.txt
                                             the GOOD files
@@ -128,8 +128,8 @@ until that day it was 'hwut_hocon'. The rulings behind the rules:
     shown by: NONE          measured on the reference parser on the date
                             given; no test holds it yet (section 14)
 
-State: 2026-12-25. Seventeen implementations: Python (the reference), C,
-C++, SystemVerilog, VHDL, Perl, node, Java, Rust, Go, bash, PowerShell,
+State: 2026-12-25. Eighteen implementations: Python (the reference), C,
+C++, SystemVerilog, VHDL, Perl, node, Java, C#, Rust, Go, bash, PowerShell,
 Erlang, Guile, Haskell, Prolog, Fortran. The reference has seven pages in
 'hwut/support/test_writing/python/TEST', 30 choices in all -- 'test-tables'
 holds the folded tables of section 18. Every implementation has the same
@@ -200,7 +200,7 @@ H-3  EVERY VALUE COMES FROM THE TEXT ITSELF. Nothing is inherited, nothing
      reads the tree, never of the reader of the text.
      shown by: refused
 
-H-4  ONE RESULT IN EVERY LANGUAGE. The seventeen implementations give the
+H-4  ONE RESULT IN EVERY LANGUAGE. The eighteen implementations give the
      same tree and the same faults, message and position included.
      shown by: every choice (each port's GOOD is a link to Python's)
 
@@ -280,8 +280,8 @@ H-84 BYTES THAT ARE NO TEXT ARE ONE FAULT, and the document is empty:
      mark), at the first byte that does not fit. A stream that cannot be
      read is the language's own error where the language has one (Java
      'UncheckedIOException', Rust 'io::Result'), a fault of the kind
-     READING where it has none to give (Go; ruled 2026-12-30). In all
-     seventeen parsers.
+     READING where it has none to give (Go; ruled 2026-12-30). In every
+     parser.
      shown by: access: sources; TEST/test-parser-stress.py line-ends
 
 H-90 A READING THAT CANNOT BE IS A FAULT, NOT AN EXCEPTION (ruled
@@ -302,7 +302,7 @@ H-91 THE ROOM FOR FAULTS IS THE CALLER'S TO GIVE (ruled 2026-12-29: "I
      collected. With room for N, the reading is over at the N-th fault:
      the first N faults and AN EMPTY DOCUMENT -- full means stopped, and
      what stood would be of a text cut short. A room below one counts as
-     one. The reference, C, C++, SystemVerilog, VHDL, node, Perl, Java,
+     one. The reference, C, C++, SystemVerilog, VHDL, node, Perl, Java, C#,
      Go, Rust and Guile stop reading there; Erlang, Haskell, Prolog,
      Fortran, bash and PowerShell read to the end and then cut -- the
      answer is the same, the time is not.
@@ -715,7 +715,7 @@ H-82 READING TAKES TIME IN PROPORTION TO THE TEXT, within the range a
      and only the bounds of 'scale' hold: 30 s for each big text. A
      string's characters are read by C alone; that class is left out of
      'growth' and held by a coarse bound, 1 000 000 characters within 1 s
-     (measured 2026-12-22: 0.006 s). The sixteen others are held to the
+     (measured 2026-12-22: 0.006 s). The seventeen others are held to the
      reference by their GOOD files, not by this page.
      shown by: stress 'scale', 'deep', 'relations', 'variants', 'growth'
 

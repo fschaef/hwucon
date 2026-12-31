@@ -237,6 +237,7 @@ __marimo__/
 libs/*/TEST/build-*
 libs/*/TEST/*.o.d
 libs/*/TEST/*.classes
+libs/*/TEST/*.out
 libs/*/TEST/*.work
 libs/*/TEST/*.exe.obj
 libs/*/TEST/*.exe.tmp

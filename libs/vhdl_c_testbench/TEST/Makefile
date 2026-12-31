@@ -12,7 +12,7 @@ CFLAGS    ?= -std=c99 -O1 -Wall -Wextra -Wno-unused-parameter
 ROOT       = ../../..
 HWUCON     = ..
 C_HWUCON   = ../../c
-SUPPORT    = $(ROOT)/build/support/vhdl_c_testbench/vhdl
+SUPPORT    = $(ROOT)/build/support/vhdl_c_testbench/vhdl_c_testbench
 C_SUPPORT  = $(ROOT)/build/support/vhdl_c_testbench/c
 PACKAGE    = $(SUPPORT)/hwut_vhpi.vhd $(SUPPORT)/hwut_pytext.vhd $(SUPPORT)/hwut_runner.vhd \
              $(SUPPORT)/deterministic_random.vhd \

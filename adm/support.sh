@@ -8,7 +8,7 @@
 #          hwut ('pip install hwut'). This script lets that hwut write its
 #          test writing support of each language named into
 #
-#              build/support/<port>/<hwut's word for the language>
+#              build/support/<port>/<port>
 #
 #          where the ports' Makefiles look for it. 'build/' is not tracked.
 #          A language that stands there already is left as it is; remove
@@ -23,23 +23,25 @@ command -v hwut.support > /dev/null || {
     echo "adm/support.sh: 'hwut.support' is not on the PATH -- pip install hwut" >&2; exit 1; }
 for language in "$@"; do
     [ "$language" = python ] && continue          # the runner is imported from the package
-    #  THE WORD hwut HAS FOR THE LANGUAGE. Two ports are named here for what
-    #  they are -- the parser's binding for a test bench, the parser itself
-    #  being C (ruled 2026-12-31) -- while the installed hwut still says
-    #  'verilog' and 'vhdl'.
+    #  THE WORD hwut HAS FOR THE LANGUAGE is the port's name, but for two: up
+    #  to 2.0.0a3 hwut says 'verilog' and 'vhdl' to the ports named here for
+    #  what they are, the parser's binding for a test bench (ruled
+    #  2026-12-31). They are asked where the name is refused.
     case "$language" in
-        verilog_c_testbench) word=verilog ;;
-        vhdl_c_testbench)    word=vhdl ;;
-        *)                   word=$language ;;
+        *_c_testbench) old=${language%_c_testbench} ;;
+        *)             old= ;;
     esac
     target="$ROOT/build/support/$language"
-    [ -d "$target/$word" ] && continue
+    [ -d "$target/$language" ] && continue
     mkdir -p "$ROOT/build/support"
     #  WRITTEN ASIDE, THEN MOVED INTO PLACE: several builds ask at once, and
     #  none shall see a half-written tree.
     aside="$target.$$"
-    hwut.support "$word" "$aside" > /dev/null 2>&1 || {
-        echo "adm/support.sh: 'hwut.support $word' refused" >&2; exit 1; }
+    if hwut.support "$language" "$aside" > /dev/null 2>&1; then :
+    elif [ -n "$old" ] && hwut.support "$old" "$aside" > /dev/null 2>&1
+    then mv "$aside/$old" "$aside/$language"
+    else echo "adm/support.sh: 'hwut.support $language' refused" >&2; exit 1
+    fi
     #  ONLY THE SUPPORT IS WANTED: the demonstration beside it holds tests,
     #  and no run of this repository shall find them.
     rm -rf "$aside/TEST" "$aside/HWUT_ROOT"

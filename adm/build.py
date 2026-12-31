@@ -11,7 +11,7 @@ PURPOSE: THE PACKAGE OF THIS REPOSITORY, BUILT.
 
              hwucon/          the reference parser, the converters, the face
                               'hwucon.libs'; without its pages
-             hwucon/ports/    the sixteen ports as files, copied from
+             hwucon/ports/    the seventeen ports as files, copied from
                               'libs/' as 'hwucon/libs.py' says what a port is
 
          Its number is 'adm/version.txt'. Needs the packages 'build' and

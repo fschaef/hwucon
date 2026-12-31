@@ -1,7 +1,7 @@
 # SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 #
 # THE PACKAGE 'hwucon', THE ONE PACKAGE OF THIS REPOSITORY (ruled 2026-12-31):
-# the reference parser, the converters, and the sixteen ports as files with
+# the reference parser, the converters, and the seventeen ports as files with
 # the face 'hwucon.libs'. It needs Python 3.11 ('tomllib') and nothing else.
 #
 # BUILT BY 'adm/build.py', not from here directly: the ports stand under
@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name            = "hwucon"
 dynamic         = ["version"]
-description     = "HWUCON, a configuration language: the reference parser, converters to and from JSON, TOML, XML, CSV and HOCON, and the parser in sixteen more languages as source files"
+description     = "HWUCON, a configuration language: the reference parser, converters to and from JSON, TOML, XML, CSV and HOCON, and the parser in seventeen more languages as source files"
 readme          = "README.md"
 license         = { text = "MIT" }
 authors         = [{ name = "Frank-Rene Schaefer" }]

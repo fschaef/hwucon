@@ -8,6 +8,8 @@ cpp: exit 0
     c/hwucon.h
     cpp/hwucon.cpp
     cpp/hwucon.hpp
+csharp: exit 0
+    csharp/Hwucon.cs
 erlang: exit 0
     erlang/Makefile
     erlang/hwucon.erl

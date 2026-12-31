@@ -1018,3 +1018,28 @@ COST      The underscore, not a hyphen: a requirement's name is
           'adm/support.sh' holds the two words apart until hwut follows.
 GRAVEYARD Leaving the names and saying it in the README alone: the name is
           read first, and by more people.
+
+T-52  C# IS THE EIGHTEENTH LANGUAGE (2026-12-31)
+PROBLEM   Ruled 2026-12-31: a C# port. hwut has C#'s runner and helper
+          modules; the parser stands here.
+DECISION  One file, 'libs/csharp/Hwucon.cs', nothing but .NET itself.
+          'Parser.Parse(text | bytes | stream, file, reading)' answers a
+          'Result'; names in C#'s own spelling, 'Reading' made with an
+          object initialiser. The machinery follows Java's, function by
+          function. HELD TWICE: by the reference's 32 GOOD files, linked,
+          and against the reference over texts broken at random -- 21000
+          readings, equal but where the room for faults is full before the
+          text's end: there this port stops at once, as those of README H-91
+          do, and what the reference still gathers behind that place
+          ('Seen', an undeclared variant) is not said.
+          A KEY IS LOOKED UP IN A TABLE, not in the list of entries: 50000
+          keys on one level took 25 s by the list, 0.6 s by the table.
+          Entries are entered as they are read, so a finished tree may be
+          read by several threads.
+          'libs/csharp/TEST/Page.cs' holds what the seven pages share; the
+          other ports repeat it in every page.
+COST      The pages are built by a hwut that knows C#: later than 2.0.0a3.
+          The development container named in 'adm/dev-image.txt' is the
+          first with .NET.
+GRAVEYARD A NuGet package: later, together with npm and Cargo; until then
+          'hwucon.libs csharp <dir>' writes the file out.
