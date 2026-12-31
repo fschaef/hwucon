@@ -113,7 +113,7 @@ A PAGE HAS ONE SUBJECT, in every language (ruled 2026-12-25):
 The reference moved here as 'parser.py' on 2026-12-22 (intend/67). What a
 test author imports is called 'hwucon' in every language, as the language is;
 until that day it was 'hwut_hocon'. The rulings behind the rules:
-'hwut/support/test_writing/RATIONALE.txt' T-3 .. T-19.
+'RATIONALE.txt' of this repository, T-3 .. T-19.
 
     shown by: <choice>      a choice of the page above that lists it --
                             'test-tables' aside, each name stands once; its

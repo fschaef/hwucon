@@ -11,88 +11,29 @@ that file, with its history, as it stood at hwut's commit 26c94baf when
 HWUCON left for a repository of its own (hwut's intend/67; ruled 2026-12-27:
 the history and the rationale move along).
 
-    T-3 to T-47   are HWUCON's: the language (T-4 to T-18), the place and
-                  the name of the parser (T-3, T-6, T-30, T-36, T-43), the
-                  ports and their pages (T-27 to T-29, T-32, T-33, T-35,
-                  T-37 to T-42, T-44, T-45), what the stress page proves
-                  (T-19 to T-26, T-31, T-34), the one 'parse' (T-46, T-47).
-    T-1, T-2      are hwut's -- the random stream, a fixture's root -- and
-    and T-48      stand here as history alone. Nothing in this repository
-                  answers to them.
+    here      T-3 to T-26, T-30 to T-32, T-34 to T-47: the language (T-4 to
+              T-18), the place and the name of the parser (T-3, T-6, T-30,
+              T-36, T-43), the ports and their pages (T-32, T-35, T-37 to
+              T-42, T-44, T-45), what the stress page proves (T-19 to T-26,
+              T-31, T-34), the one 'parse' (T-46, T-47).
+    in hwut   T-1, T-2, T-27 to T-29, T-33, T-48: the random stream, a
+              fixture's root, the page that asks hwut's ports to follow, a
+              session's stray sink. One line in their place says so.
+
+EACH RULING STANDS IN ONE REPOSITORY (ruled 2026-12-31). A 'T-n' up to T-48 is
+the same entry wherever it is cited.
 
 A PATH IN AN ENTRY IS hwut's OF ITS DAY: 'hwut/hwucon/' is 'hwucon/' here,
 'support/test_writing/<language>/' is 'libs/<language>/'. Rules cited as
 H-n stand in 'hwucon/README.txt'; B-n, E-n, D-n, R-n and intend/<n> are
 hwut's and stand there.
 
-FROM T-49 ON the entries are written here, and here alone: hwut's file takes
-no entry about HWUCON any more.
+FROM T-49 ON the entries are written here, and here alone; hwut counts on for
+itself, so that 'T-49' there is another ruling. Whoever cites it says whose it
+is: 'hwut T-49'.
 
-T-1   THE RANDOM STREAM REFUSES WHAT FREEZES OR CUTS IT       (2026-12-12)
-PROBLEM   B-17 of the book writers' report (2026-12-07): every port of
-          'DeterministicStream' (Park-Miller MINSTD, 'state = 48271 *
-          state mod (2^31 - 1)') took its state as 'seed & 0x7FFFFFFF'.
-          A state of 0 is MINSTD's fixed point: seed 0 -- the seed
-          people write first -- and 2^31-1 drew 'v_min' for ever, every
-          'choice' the first element, a GOOD that looked plausible. Seeds
-          that differ above 31 bits gave the same stream. 'next_int'
-          with v_min > v_max drew from nowhere ('next_int(5, 1)' -> 4);
-          a range of more than 2^31-2 values was cut by the modulo.
-          MEASURED (b1a59b7, Python): seed 0 -> [0, 0, 0, 0, 0]; seeds
-          2^32, 2^64, -1 the same; the sweep's GOOD pinned 'seed= 0 -> 0'.
-DECISION  Ruled 2026-12-12, (a): KEEP EVERY STREAM, REFUSE WHAT
-          DEGENERATES. In every port:
-            the seed       an integer in 1..2147483646; another refused:
-                           "DeterministicStream: seed <s> outside
-                           1..2147483646 -- 0 and 2147483647 freeze the
-                           stream, a larger seed would repeat another's"
-            next_int       v_min <= v_max ("next_int: v_min <a> > v_max
-                           <b>"), at most 2147483646 values ("next_int:
-                           [<a>, <b>] holds more than 2147483646 values")
-          Each port in its language's way: Python ValueError, node
-          RangeError, Java IllegalArgumentException, Go and Rust panic,
-          Perl die, Guile and Haskell error, Erlang erlang:error, Prolog
-          a domain_error, PowerShell throw, C (and C++ through it) and
-          Fortran a line on stderr and abort / 'error stop 2', bash a
-          line on stderr and 'exit 2', VHDL a failing assertion,
-          SystemVerilog $fatal. Every valid seed draws the stream it drew:
-          no GOOD resting on one moves.
-          The cross-language sweep draws seeds 1..16 (0..15 before); the
-          GOOD every language links to gains seed 16, loses seed 0.
-          MEASURED: python TEST test-deterministic-random.py 'refused',
-          'seed_sweep'; bash 'seed_sweep' (its link).
-GRAVEYARD (b) the report's own proposal -- mix the seed into a state that
-          cannot be zero, draw wide ranges in several steps: every stream
-          of every language changes, 129 GOOD files move; weighed and set
-          aside the same day.
-COST      The modulo's bias for wide ranges stays (at most 2147483646
-          values, the bias below one in 2^31 / width). The ports other
-          than Python and bash were not compiled on the measuring
-          machine (their toolchains absent there): their checks are read,
-          not run, until a machine with the toolchains runs their pages.
-
-
-T-2   A FIXTURE'S ROOT CONF IS WRITTEN IN ONE PLACE             (2026-12-14)
-PROBLEM   A root without 'get_data' is refused (exploration R-108). 89
-          pages wrote their fixtures' 'HWUT_ROOT/setup.conf' by hand (53
-          bash, 36 Python), 4 through 'hwut.sanitize.root'; most in
-          temporary directories without a repository, where a CM command
-          fails -- and a real revision in a GOOD would be a machine fact
-          (O-30).
-DECISION  Ruled 2026-12-14 (intend/53 V-20, (b)): 'python/fixture_root.py'
-          writes a fixture's root conf -- the page's text, every word,
-          with a CONSTANT 'get_data' (revision "fixture", nothing
-          detected) entered as the LAST entry of its first 'hwut {' block,
-          so every line the page wrote keeps its number; a 'get_data' the
-          text carries (a copy of a real root) is replaced; a text
-          without 'hwut {' is written as it stands. Python: 'write(path,
-          text)', 'text_of(text)', 'opened(path)'; bash: 'printf ... |
-          python3 -m hwut.support.test_writing.python.fixture_root
-          <path>'. 'script_runner.tree_boundary' writes through it.
-          MEASURED: exploration test-revision.py 'fixture'.
-COST      Pages that print a position after the block moved by its lines
-          (services test-book-defects-5.sh 'conf-unread', re-recorded).
-
+T-1   STANDS IN hwut: THE RANDOM STREAM REFUSES WHAT FREEZES OR CUTS IT (2026-12-12)
+T-2   STANDS IN hwut: A FIXTURE'S ROOT CONF IS WRITTEN IN ONE PLACE (2026-12-14)
 
 T-3   THE PYTHON PORT'S HOCON PARSER IS HWUT'S OWN, BY PACKAGE NAME
                                                                  (2026-12-14)
@@ -117,7 +58,6 @@ COST      The Python port, written out by 'hwut.support', needs hwut
           installed for 'hwut_hocon' (its other modules use the standard
           library alone). adm/LAYERING.txt: 'support/test_writing ->
           auxiliary'.
-
 
 T-4   COOKED, NOT COOKING: THE SPECIFICATION STATES VALUES      (2026-12-18)
 PROBLEM   A review of the seventeen parsers (intend/61) measured: 'a = 5 -
@@ -155,7 +95,6 @@ GRAVEYARD '#"..."' for expressions: '#' opens a comment. '${x}' inside
           does not. Saturating or wrapping out-of-range integers: a
           silent lie, different in every port.
 
-
 T-5   'private { }': THE AUTHOR'S OWN KEYS                      (2026-12-18)
 PROBLEM   MEASURED: inside '@hwut { }' the validator refuses every key
           outside its vocabulary ('root_dir = "rig"': "VOCABULARY:
@@ -182,7 +121,6 @@ GRAVEYARD 'mine': one person. 'placeholders': names the gap, not the
           admitting helper keys ((b)): every validator would have to
           learn it; the parser does it once.
 
-
 T-6   THE LANGUAGE HAS A PLACE OF ITS OWN: 'hwut/hwucon/'       (2026-12-19)
 PROBLEM   What the language IS stood in three places: the Python port's
           README, intend/61, and the GOOD files of the Python test. With
@@ -205,7 +143,6 @@ GRAVEYARD 'support/hwucon/': would leave with the ports on a split,
           'auxiliary/README-hwucon.txt': no directory to extract later.
           'support/test_writing/hwucon/': 'adm/support_layout.py' takes
           every directory there for a port.
-
 
 T-7   BOUND, NOT ASSIGNED: ':' ONLY, ',' SEPARATES, PATHS     (2026-12-19)
 PROBLEM   The language still carried looseness the law of T-4 refuses:
@@ -243,7 +180,6 @@ GRAVEYARD '=' beside ':' for a time: two languages meanwhile. A dot as a
           a member overwriting the first (HOCON): cooking. 'placeholders'
           for the private block, 'mine': see T-5.
 
-
 T-9   THE PARSE KEEPS ITS OWN STACK                           (2026-12-20)
 PROBLEM   The reference parser called itself for every object, list and
           bracket: some 330 nested levels raised RecursionError -- 'it
@@ -268,7 +204,6 @@ COST      The parse core of six ports rewritten as a state machine; a
 GRAVEYARD A limit of nesting: a rule no reader needs. A larger recursion
           limit: still a crash, only deeper, and in Python alone.
 
-
 T-10  LINE ENDS, BYTE ORDER MARK, UTF-16                      (2026-12-20)
 PROBLEM   'hwucon.to.json' read a CR LF file as one fault a line, its
           messages broken by the CR. A byte order mark became part of the
@@ -289,7 +224,6 @@ DECISION  Ruled 2026-12-20: "BOM => should not become part of the key.
 COST      hwut's own conf readers (engine, services: twelve places) read
           UTF-8 still; they meet CR LF and the mark already (Python's text
           mode, the parser), UTF-16 not.
-
 
 T-11  MODULATORS: '@WINDOWS { }' READ FOR ONE SYSTEM             (2026-12-20)
 PROBLEM   hwut's configuration differs by system ('env', the import lines
@@ -314,7 +248,6 @@ GRAVEYARD Resolving relations after the whole parse: every fault would
           move to the end, and 'above' (H-23) would need positions
           compared. Merging sections into nested objects: m-1, open.
 
-
 T-12  'given' REPLACES 'private'                              (2026-12-20)
 PROBLEM   'private { }' holds what the text is given to describe the rest:
           keys that templates and expressions name and no consumer meets.
@@ -330,7 +263,6 @@ DECISION  Ruled 2026-12-20: "'private' should be replaced by 'given'". The
           language.
 COST      No file of hwut stated a 'private' block; the test pages and
           three GOOD files moved in the word alone.
-
 
 T-13  SYMBOL TABLES: GIVENS EXTRACTED, TABLES HANDED IN         (2026-12-20)
 PROBLEM   Two texts cannot share names: merging texts is no part of the
@@ -351,7 +283,6 @@ COST      One argument and two functions in the reference; a fault names
 GRAVEYARD An 'include' of a shared file: refused by name (H-40) -- a text
           refers to nothing outside it; the caller hands in, the text
           does not fetch.
-
 
 T-14  VARIANTS: DECLARED IN NAMESPACES, NAMED AS A SET          (2026-12-20)
 PROBLEM   The modulators of T-11 were five fixed names, one per reading, no
@@ -385,7 +316,6 @@ COST      The deepest section that applies wins, key by key; the first
 GRAVEYARD A global namespace for a single switch ('@WINDOWS', o-1 (b)):
           two spellings of one thing. A warning in the parser: the caller
           alone knows whether a variant without a section means anything.
-
 
 T-15  A VARIANT ADAPTS WHAT STANDS, MEMBER BY MEMBER, AT EVERY DEPTH
                                                               (2026-12-21)
@@ -609,59 +539,9 @@ COST      n is 100, not 1 000: counting is slow. What a C function does
 GRAVEYARD Processor time instead of the clock, sizes read in turns, the
           least of seven: a slope still strayed by 75 % and more.
 
-T-27  A PORT THAT LAGS SHOWS RED                              (2026-12-22)
-PROBLEM   Five choices of the parser stood in the reference alone, and
-          the census was green: a case no port declares is neither run nor
-          skipped. Asked 2026-12-22: "how can the census pass if 16 ports
-          did not catch up?"
-DECISION  Asked 2026-12-22: a small test whether a port has at least the
-          same GOOD files, linked to the original. 'adm/TEST/
-          test-ports-follow.py', one choice per port: each GOOD file of
-          'python/TEST', of every page, has its declared choice and its
-          '.link' in the port. Read from the files; no port's language is
-          needed. That a case PASSES is said by the port's own page.
-          MEASURED at once: a sixth gap nobody had named, 'refused' of
-          'test-deterministic-random', missing in all sixteen (T-28).
-COST      Sixteen choices are red until the ports have caught up
-          (intend/67, stage 2).
-GRAVEYARD Recording today's gaps as the nominal: green, and a GOOD file
-          that states a lack as right.
-
-T-28  A REFUSAL IS TESTED BY ITS MESSAGE, IN EVERY PORT       (2026-12-22)
-PROBLEM   T-1 gave every port the refusal of a degenerate seed and range,
-          each in its language's way; only Python had a page for it, and
-          its GOOD file named 'ValueError', which no other port can say.
-          The refusals of B-18 -- 'coin', 'choice', 'sample', 'gauss' with
-          arguments out of their range -- stood in Python alone: a port
-          drew on, stopped at an index, or named the matter otherwise.
-DECISION  Ruled 2026-12-22, (a): the page prints 'refused: <message>', the
-          words T-1 and B-18 fix, not the exception that carries them; all
-          seventeen are held to one GOOD file. B-18's checks stand in every
-          port, before a number is drawn: a valid call draws what it drew.
-          Where a refusal can be caught, the page catches it. Where it ends
-          the program: C and C++ come back from the signal of 'abort', bash
-          uses a subshell, Fortran, SystemVerilog and VHDL a child process.
-          The shared values are such that every port can write them down;
-          what VHDL's 32-bit integers or an unsigned count cannot hold is
-          Python's alone, 'refused_wide', excepted by name in
-          'adm/TEST/test-ports-follow.py'.
-          MEASURED: all sixteen compiled or run, and equal to the GOOD file.
-COST      Code that passed such an argument and drew nonsense now stops.
-GRAVEYARD Excepting 'refused' from 'test-ports-follow.py': one line, and
-          the refusals stay unproved in sixteen languages.
-
-T-29  THE PAGE OF T-27 WAITS FOR THE PORTS                    (2026-12-22)
-PROBLEM   'adm/TEST/test-ports-follow.py' is red for sixteen ports until
-          they read variants, symbol tables and relations. Red cases on
-          main block every release.
-DECISION  Ruled 2026-12-22: the page and its GOOD entries are taken out of
-          the tree. They stand in commit bdfb8942 and come back with stage 2
-          of intend/67, which says how. T-27 and T-28 speak of the page as
-          of that commit; what T-28 says of the ports' refusals holds in
-          the tree, the page 'test-deterministic-random' of each port
-          shows it.
-COST      Until then no test says that five choices are missing in the
-          ports; 'hwucon/README.txt' says it.
+T-27  STANDS IN hwut: A PORT THAT LAGS SHOWS RED (2026-12-22)
+T-28  STANDS IN hwut: A REFUSAL IS TESTED BY ITS MESSAGE, IN EVERY PORT (2026-12-22)
+T-29  STANDS IN hwut: THE PAGE OF T-27 WAITS FOR THE PORTS (2026-12-22)
 
 T-30  THE REFERENCE PARSER STANDS IN 'hwucon'                 (2026-12-22)
 PROBLEM   The language's rules, grammar, converters and tests stood in
@@ -712,13 +592,7 @@ COST      A change of the language now lands in seventeen places again.
 GRAVEYARD Leaving the ports at 21 choices: a test application in another
           language could not read a header that hwut reads.
 
-T-33  THE PAGE OF T-27 IS BACK                                (2026-12-22)
-PROBLEM   T-29 took 'adm/TEST/test-ports-follow.py' out until the ports had
-          caught up.
-DECISION  They have (T-32); the page and its GOOD entries stand again as in
-          bdfb8942, green for all seventeen.
-COST      The next choice of the reference makes sixteen cases red until the
-          ports follow: a change of the language and its ports is one work.
+T-33  STANDS IN hwut: THE PAGE OF T-27 IS BACK (2026-12-22)
 
 T-34  A CLOCK COUNTED A PAUSE AS A HANG                       (2026-12-22)
 PROBLEM   The fuzz of the PowerShell port abandons a parse after 500 ms of
@@ -1079,37 +953,7 @@ GRAVEYARD A full list that keeps the document read so far: a document of
           the way in the six ports that take faults back: it would stop
           at faults that never stand.
 
-T-48  A SESSION REMOVES ITS STRAY SINK; THE HASKELL RUNNER'S SESSION HAS A PAGE (2026-12-30)
-PROBLEM   In a session a runner points fd 1 and fd 2 at a file
-          'hwut_stray_*' of the temporary directory, so that output outside
-          a choice never enters the protocol. Nobody reads the file, and
-          sixteen of seventeen runners never removed it (Java did, at exit):
-          MEASURED 1070 of them in '/tmp' of one machine. And the fault of
-          49024d52 -- the child of a choice in Haskell closed the control
-          channel by its descriptor, the handle closed the number again when
-          it was collected -- was found by a census that was red once, held
-          by no page.
-DECISION  Ruled 2026-12-30: "each runner removes its own 'hwut_stray_*'
-          file". The file loses its name as soon as it is open (C,
-          SystemVerilog, VHDL, Rust, Fortran, Go, Guile, Haskell, bash,
-          Prolog, Erlang): nothing is left however the session ends. Where
-          a system may refuse that (Windows), Python, node, Perl and
-          PowerShell remove it at the end. Erlang's logger file goes at the
-          session's end, for the logger makes it anew where it misses it.
-          'haskell/TEST/test-runner.hs' drives a session as hwut does: 100
-          starts of a choice that writes and reads twenty files and lets
-          the memory be collected while each is open ('session'), and what
-          a session leaves in its temporary directory ('stray').
-          MEASURED: the runner before 49024d52 answers 'done files 1' to 100
-          of 100 starts, the one after to none; 1564 cases of all seventeen
-          languages left no file.
-COST      Only Haskell's runner has such a page. 'stray' sets TMPDIR, which
-          C, Rust, Fortran and the two HDL runners do not read ('/tmp' is
-          written out there): the page cannot be copied to them as it is.
-GRAVEYARD Removing the file at the session's end alone: a session that is
-          killed leaves it. A probe that merely opens twenty files: the
-          collection does not come while one is open, and the old runner
-          passed 900 of 900 starts.
+T-48  STANDS IN hwut: A SESSION REMOVES ITS STRAY SINK; THE HASKELL RUNNER'S SESSION HAS A PAGE (2026-12-30)
 
 T-49  HWUCON IS A REPOSITORY OF ITS OWN, AND TWO PACKAGES (2026-12-30)
 PROBLEM   HWUCON lived inside hwut: its reference under 'hwut/hwucon', its
