@@ -1038,7 +1038,7 @@ DECISION  One file, 'libs/csharp/Hwucon.cs', nothing but .NET itself.
           read by several threads.
           'libs/csharp/TEST/Page.cs' holds what the seven pages share; the
           other ports repeat it in every page.
-COST      The pages are built by a hwut that knows C#: later than 2.0.0a3.
+COST      The pages are built by a hwut that knows C#: 2.0.0a4 is the first.
           The development container named in 'adm/dev-image.txt' is the
           first with .NET.
 GRAVEYARD A NuGet package: later, together with npm and Cargo; until then
