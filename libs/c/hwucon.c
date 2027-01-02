@@ -9,8 +9,6 @@
 #include "hwucon.h"
 
 #include <ctype.h>
-#include <errno.h>
-#include <limits.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -29,6 +27,11 @@
 #   define HWUCON_TABLES 0
 #else
 #   define HWUCON_TABLES 1
+#endif
+#ifdef HWUCON_WITHOUT_STRINGS
+#   define HWUCON_STRINGS 0
+#else
+#   define HWUCON_STRINGS 1
 #endif
 #ifdef HWUCON_WITHOUT_TEMPLATES
 #   define HWUCON_TEMPLATES 0
@@ -80,6 +83,32 @@
 #else
 #   define HWUCON_REPR 1
 #endif
+/* THE NUMBERS. What is beyond the widths asked for is a fault, never cut.  */
+#if HWUCON_INT_BITS == 64
+typedef unsigned long long HwuconUnsigned;
+#   define HWUCON_INT_RANGE "64-bit signed integers (-9223372036854775808 .. 9223372036854775807)"
+#elif HWUCON_INT_BITS == 32
+typedef unsigned long      HwuconUnsigned;
+#   define HWUCON_INT_RANGE "32-bit signed integers (-2147483648 .. 2147483647)"
+#elif HWUCON_INT_BITS == 16
+typedef unsigned long      HwuconUnsigned;
+#   define HWUCON_INT_RANGE "16-bit signed integers (-32768 .. 32767)"
+#else
+typedef unsigned long      HwuconUnsigned;
+#   define HWUCON_INT_RANGE "8-bit signed integers (-128 .. 127)"
+#endif
+#if ! HWUCON_FLOATS
+typedef int HwuconFloat;                               /* none is ever read */
+#elif HWUCON_FLOAT_BITS == 32
+#   define HWUCON_TO_FLOAT(TEXT)  strtof(TEXT, NULL)
+#   define HWUCON_FLOAT_DIGITS    8
+#   define HWUCON_FLOAT_RANGE     "a 32-bit float"
+#else
+#   define HWUCON_TO_FLOAT(TEXT)  strtod(TEXT, NULL)
+#   define HWUCON_FLOAT_DIGITS    16
+#   define HWUCON_FLOAT_RANGE     "a float"
+#endif
+
 /* What looks up a name above: a place has a scope where one of them is read. */
 #define HWUCON_RELATIONS (HWUCON_TEMPLATES || HWUCON_EXPRESSIONS || HWUCON_JOINS)
 /* A reading that says no faults.                                           */
@@ -284,7 +313,11 @@ HwuconNode_free(HwuconNode* self)
     HWUCON_FREE_PUSH(self);
     while( n ) {
         HwuconNode* node = stack[--n];
-        if( node->kind == HWUCON_SCALAR ) { if( node->value_kind == HWUCON_STR ) _given_back(node->value.s); }
+        if( node->kind == HWUCON_SCALAR ) {
+#           if HWUCON_STRINGS
+            if( node->value_kind == HWUCON_STR ) _given_back(node->value.s);
+#           endif
+        }
         else if( node->kind == HWUCON_LIST ) {
             for(i = 0; i < node->item_n; ++i) HWUCON_FREE_PUSH(node->item[i]);
             _given_back(node->item);
@@ -334,7 +367,7 @@ HwuconNode_type_name(const HwuconNode* self)
  * parser stands alone and takes nothing of hwut's support.                 */
 #if HWUCON_FLOATS
 static char*
-_text_float_repr(char* buffer, size_t size, double x)
+_text_float_repr(char* buffer, size_t size, HwuconFloat x)
 /* RETURN: buffer, 'x' as Python's 'repr(float)' writes it -- the shortest
  *         decimal that reads back to the same double, fixed notation where
  *         the decimal point falls in (-4, 16], exponential else.          */
@@ -348,9 +381,9 @@ _text_float_repr(char* buffer, size_t size, double x)
     if( isinf(x) )         { snprintf(buffer, size, x < 0 ? "-inf" : "inf"); return buffer; }
     if( x == 0.0 )         { snprintf(buffer, size, signbit(x) ? "-0.0" : "0.0"); return buffer; }
 
-    for(precision = 0; precision <= 16; ++precision) {
+    for(precision = 0; precision <= HWUCON_FLOAT_DIGITS; ++precision) {
         snprintf(text, sizeof(text), "%.*e", precision, x);
-        if( strtod(text, NULL) == x ) break;
+        if( HWUCON_TO_FLOAT(text) == x ) break;
     }
     /* text: [-]d[.ddd]e[+-]xx */
     sign = text[0] == '-' ? "-" : "";
@@ -390,6 +423,7 @@ _text_float_repr(char* buffer, size_t size, double x)
 }
 
 #endif
+#if HWUCON_STRINGS
 static char*
 _text_str_repr(char* buffer, size_t size, const char* s)
 /* RETURN: buffer, 's' in the quotes Python's repr chooses -- single, or double
@@ -423,6 +457,7 @@ _text_str_repr(char* buffer, size_t size, const char* s)
     buffer[k] = '\0';
     return buffer;
 }
+#endif
 
 char*
 HwuconNode_value_repr(const HwuconNode* self, char* buffer, size_t size)
@@ -431,11 +466,13 @@ HwuconNode_value_repr(const HwuconNode* self, char* buffer, size_t size)
     switch( self->value_kind ) {
     case HWUCON_NULL:  snprintf(buffer, size, "None"); break;
     case HWUCON_BOOL:  snprintf(buffer, size, "%s", self->value.b ? "True" : "False"); break;
-    case HWUCON_INT:  snprintf(buffer, size, "%lld", self->value.i); break;
+    case HWUCON_INT:  snprintf(buffer, size, "%lld", (long long)self->value.i); break;
 #   if HWUCON_FLOATS
     case HWUCON_FLOAT: _text_float_repr(buffer, size, self->value.f); break;
 #   endif
+#   if HWUCON_STRINGS
     case HWUCON_STR:  _text_str_repr(buffer, size, self->value.s); break;
+#   endif
     default:          snprintf(buffer, size, "<object object>"); break;
     }
     return buffer;
@@ -485,7 +522,9 @@ _node_copy(const HwuconNode* node)
         memcpy(copy, from, _node_size(from->kind)); *to = copy;
         if( n + inner_n > size ) { size = 2 * (n + inner_n); stack = _resized(stack, size * sizeof(Pair)); }
         if( from->kind == HWUCON_SCALAR ) {
+#           if HWUCON_STRINGS
             if( from->value_kind == HWUCON_STR ) copy->value.s = _copied(from->value.s);
+#           endif
         } else if( from->kind == HWUCON_LIST ) {
             copy->item = from->item_n ? _memory(from->item_n * sizeof(HwuconNode*)) : NULL;
             copy->item_capacity = from->item_n;
@@ -550,16 +589,18 @@ _table_scalar(HwuconNode* table, const char* key, HwuconValueKind kind)
     return node;
 }
 
+#if HWUCON_STRINGS
 void Hwucon_symbol_str(HwuconNode* table, const char* key, const char* value)
 /* RETURN: nothing; 'key' names the string 'value'.                         */
 { _table_scalar(table, key, HWUCON_STR)->value.s = _copied(value); }
+#endif
 
-void Hwucon_symbol_int(HwuconNode* table, const char* key, long long value)
+void Hwucon_symbol_int(HwuconNode* table, const char* key, HwuconInt value)
 /* RETURN: nothing; 'key' names the integer 'value'.                        */
 { _table_scalar(table, key, HWUCON_INT)->value.i = value; }
 
 #if HWUCON_FLOATS
-void Hwucon_symbol_float(HwuconNode* table, const char* key, double value)
+void Hwucon_symbol_float(HwuconNode* table, const char* key, HwuconFloat value)
 /* RETURN: nothing; 'key' names the float 'value'.                          */
 { _table_scalar(table, key, HWUCON_FLOAT)->value.f = value; }
 #endif
@@ -1291,11 +1332,11 @@ _roman_group(const char* s, size_t i, int group)
 }
 
 static int
-_roman(const char* text, long long* value)
+_roman(const char* text, int* value)
 /* RETURN: 1, '*value' the number the roman numeral spells; 0, the text is
  *         no roman numeral -- 'IIII' and 'VX' among them.                  */
 {
-    long long total = 0; int previous = 0;
+    int       total = 0, previous = 0;
     size_t    n = strlen(text), i;
     if( ! n || ! _roman_group(text, 0, 0) ) return 0;
     for(i = n; i > 0; --i) {
@@ -1340,86 +1381,104 @@ static const char*
 _range_text(int why)
 /* RETURN: the fault's message for a number out of range, '%s' for the number. */
 {
+#   if HWUCON_FLOATS
+    if( why == RANGE_FLOAT ) return "'%s' lies beyond the range of " HWUCON_FLOAT_RANGE;
+#   endif
     return   why == RANGE_BITS  ? "'%s' has more than 64 bits"
-           : why == RANGE_FLOAT ? "'%s' lies beyond the range of a float"
            : why == RANGE_NO_FLOATS ? "'%s' is a float: this reader is built without floats"
            : why == RANGE_NO_ROMAN  ? "'%s' is a roman numeral: this reader is built without them"
-           : "'%s' lies beyond the 64-bit signed integers (-9223372036854775808 .. 9223372036854775807)";
+           : "'%s' lies beyond the " HWUCON_INT_RANGE;
+}
+
+static int
+_magnitude(const char* text, unsigned radix, HwuconUnsigned limit, HwuconUnsigned* value)
+/* RETURN: 1, '*value' what the digits of 'text' spell in that 'radix', each '_'
+ *         passed over; 0, it is more than 'limit'.                         */
+{
+    HwuconUnsigned v = 0;
+    for(; *text; ++text) {
+        unsigned d;
+        if( *text == '_' ) continue;
+        d = (unsigned)(*text <= '9' ? *text - '0' : (*text | 0x20) - 'a' + 10);
+        if( v > (limit - d) / radix ) return 0;
+        v = v * radix + d;
+    }
+    *value = v;
+    return 1;
 }
 
 static HwuconValueKind
-_number_why(const char* raw, long long* i_value, double* f_value, int* why)
+_signed(HwuconUnsigned v, int minus_f, HwuconInt* i_value, int* why)
+/* RETURN: HWUCON_INT, '*i_value' is 'v', or '-v'; HWUCON_OUT_OF_RANGE, no
+ *         integer of this reader is that.                                  */
+{
+    if( v > (HwuconUnsigned)HWUCON_INT_MAX + (minus_f ? 1 : 0) ) { *why = RANGE_SIGNED; return HWUCON_OUT_OF_RANGE; }
+    if( ! minus_f )                               *i_value = (HwuconInt)v;
+    else if( v > (HwuconUnsigned)HWUCON_INT_MAX ) *i_value = HWUCON_INT_MIN;
+    else                                          *i_value = (HwuconInt)-(HwuconInt)v;
+    return HWUCON_INT;
+}
+
+static HwuconValueKind
+_number_why(const char* raw, HwuconInt* i_value, HwuconFloat* f_value, int* why)
 /* RETURN: HWUCON_INT or HWUCON_FLOAT, the number the text spells, in whatever
  *         radix it spells it ('_' enters no value), in '*i_value' or
  *         '*f_value'; HWUCON_OUT_OF_RANGE, it spells one no value holds --
  *         '*why' says which end; HWUCON_NOT_A_TOKEN, it spells no number.   */
 {
-    const char* body = (raw[0] == '+' || raw[0] == '-') ? raw + 1 : raw;
-    long long   sign = raw[0] == '-' ? -1 : 1;
-    char*       digit;
-    size_t      i, k;
-    int         dummy, float_f;
+    const char*    body    = (raw[0] == '+' || raw[0] == '-') ? raw + 1 : raw;
+    int            minus_f = raw[0] == '-', dummy;
+    HwuconUnsigned v       = 0;
     if( ! why ) why = &dummy;
 
     if( body[0] == '0' && (body[1] == 'r' || body[1] == 'R') ) {
 #       if HWUCON_ROMAN
-        long long v;
-        if( ! _roman(body + 2, &v) ) return HWUCON_NOT_A_TOKEN;
-        *i_value = sign * v;
-        return HWUCON_INT;
+        int roman;
+        if( ! _roman(body + 2, &roman) ) return HWUCON_NOT_A_TOKEN;
+        return _signed((HwuconUnsigned)roman, minus_f, i_value, why);
 #       else
         *why = RANGE_NO_ROMAN;
         return HWUCON_OUT_OF_RANGE;
 #       endif
     }
     if( body[0] == '0' && body[1] && strchr("xXbBoO", body[1]) ) {
-        int                radix = (body[1] == 'x' || body[1] == 'X') ? 16 : (body[1] == 'b' || body[1] == 'B') ? 2 : 8;
-        const char*        set   = radix == 16 ? "0123456789abcdefABCDEF" : radix == 2 ? "01" : "01234567";
-        unsigned long long v     = 0;
-        long long          pattern;
+        unsigned    radix = (body[1] | 0x20) == 'x' ? 16 : (body[1] | 0x20) == 'b' ? 2 : 8;
+        const char* set   = radix == 16 ? "0123456789abcdefABCDEF" : radix == 2 ? "01" : "01234567";
         if( ! _digits_f(body + 2, set) ) return HWUCON_NOT_A_TOKEN;
-        for(i = 2; body[i]; ++i) {
-            int                c = body[i];
-            unsigned long long d = (unsigned long long)(c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10);
-            if( c == '_' ) continue;
-            if( v > (ULLONG_MAX - d) / (unsigned long long)radix ) { *why = RANGE_BITS; return HWUCON_OUT_OF_RANGE; }
-            v = v * (unsigned long long)radix + d;
-        }
+#       if HWUCON_INT_BITS == 64
+        if( ! _magnitude(body + 2, radix, ~(HwuconUnsigned)0, &v) ) { *why = RANGE_BITS; return HWUCON_OUT_OF_RANGE; }
         /* A 64-BIT PATTERN, read in two's complement: 0xFFFF_FFFF_FFFF_FFFF is -1. */
-        pattern = v <= (unsigned long long)LLONG_MAX ? (long long)v : -(long long)(ULLONG_MAX - v) - 1;
-        if( sign < 0 && pattern == LLONG_MIN ) { *why = RANGE_SIGNED; return HWUCON_OUT_OF_RANGE; }
-        *i_value = sign < 0 ? -pattern : pattern;
-        return HWUCON_INT;
+        if( v > (HwuconUnsigned)HWUCON_INT_MAX ) { v = ~v + 1; minus_f = ! minus_f; }
+#       else
+        /* FEWER BITS HOLD FEWER PATTERNS, never another value: 0xFFFF_FFFF is
+         * 4294967295 in every reader (README H-103).                       */
+        if( ! _magnitude(body + 2, radix, (HwuconUnsigned)HWUCON_INT_MAX + 1, &v) ) v = ~(HwuconUnsigned)0;
+#       endif
+        return _signed(v, minus_f, i_value, why);
     }
     if( ! _decimal_f(raw) ) return HWUCON_NOT_A_TOKEN;
-    digit = _memory(strlen(raw) + 1);
-    for(i = 0, k = 0; raw[i]; ++i) if( raw[i] != '_' ) digit[k++] = raw[i];
-    digit[k] = '\0';
-    float_f  = strpbrk(digit, ".eE") != NULL;
-    errno    = 0;
-#   if HWUCON_FLOATS
-    if( float_f ) *f_value = strtod(digit, NULL);
-    else
-#   else
-    (void)f_value;
-#   endif
-    *i_value = strtoll(digit, NULL, 10);
-    _given_back(digit);
-    if( float_f ) {
+    if( strpbrk(body, ".eE") ) {
 #       if HWUCON_FLOATS
+        char*  digit = _memory(strlen(raw) + 1);
+        size_t i, k;
+        for(i = 0, k = 0; raw[i]; ++i) if( raw[i] != '_' ) digit[k++] = raw[i];
+        digit[k] = '\0';
+        *f_value = HWUCON_TO_FLOAT(digit);
+        _given_back(digit);
         if( ! isinf(*f_value) ) return HWUCON_FLOAT;
         *why = RANGE_FLOAT;
 #       else
+        (void)f_value;
         *why = RANGE_NO_FLOATS;
 #       endif
         return HWUCON_OUT_OF_RANGE;
     }
-    if( errno == ERANGE ) { *why = RANGE_SIGNED; return HWUCON_OUT_OF_RANGE; }
-    return HWUCON_INT;
+    if( ! _magnitude(body, 10, (HwuconUnsigned)HWUCON_INT_MAX + 1, &v) ) v = ~(HwuconUnsigned)0;
+    return _signed(v, minus_f, i_value, why);
 }
 
 static HwuconValueKind
-_number(const char* raw, long long* i_value, double* f_value)
+_number(const char* raw, HwuconInt* i_value, HwuconFloat* f_value)
 /* RETURN: as '_number_why', the reason left unsaid.                        */
 { return _number_why(raw, i_value, f_value, NULL); }
 
@@ -1430,7 +1489,7 @@ _interpret(const char* raw, HwuconPosition position, int* why)
  *         language has none of -- or, '*why' set, a number no value holds. */
 {
     HwuconNode*        node;
-    long long          i_value; double f_value;
+    HwuconInt i_value; HwuconFloat f_value;
     HwuconValueKind    kind;
     if( ! strcmp(raw, "null") ) return _scalar(HWUCON_NULL, position);
     if( ! strcmp(raw, "true") )  { node = _scalar(HWUCON_BOOL, position); node->value.b = 1; return node; }
@@ -1777,7 +1836,7 @@ _parse_bare(HwuconCursor* cursor, HwuconPosition position, int in_list_f)
     if( ! strcmp(raw, "+") || ! strcmp(raw, "-") ) {
         size_t    from    = _blank_end(text, n, at + 1);
         size_t    after_n = _token_length(text, n, from);
-        long long i_value; double f_value;
+        HwuconInt i_value; HwuconFloat f_value;
         if( after_n ) {
             char* after = _copy_n(text + from, after_n);
             /* The two must make ONE number: '- -1.5e3' does not (python hwucon). */
@@ -2186,25 +2245,25 @@ _derived_unexpected(HwuconDerived* self)
 }
 
 static int
-_derived_checked(HwuconDerived* self, size_t i, int overflow_f, long long value, long long* out)
+_derived_checked(HwuconDerived* self, size_t i, int overflow_f, HwuconInt value, HwuconInt* out)
 /* RETURN: 1, '*out' = 'value'; 0, the step left 64-bit signed.             */
 {
-    if( overflow_f ) return _derived_fault(self, i, "the expression leaves the 64-bit signed integers (%lld .. %lld)", LLONG_MIN, LLONG_MAX);
+    if( overflow_f ) return _derived_fault(self, i, "the expression leaves the " HWUCON_INT_RANGE);
     *out = value;
     return 1;
 }
 
 static int
-_mul_overflow_f(long long a, long long b)
-/* RETURN: 1, 'a * b' leaves 64-bit signed.                                 */
+_mul_overflow_f(HwuconInt a, HwuconInt b)
+/* RETURN: 1, no integer of this reader is 'a * b'.                          */
 {
     if( ! a || ! b ) return 0;
-    if( a > 0 ) return b > 0 ? a > LLONG_MAX / b : b < LLONG_MIN / a;
-    return b > 0 ? a < LLONG_MIN / b : a != 0 && b < LLONG_MAX / a;
+    if( a > 0 ) return b > 0 ? a > HWUCON_INT_MAX / b : b < HWUCON_INT_MIN / a;
+    return b > 0 ? a < HWUCON_INT_MIN / b : a != 0 && b < HWUCON_INT_MAX / a;
 }
 
 static int
-_derived_leaf(HwuconDerived* self, long long* value)
+_derived_leaf(HwuconDerived* self, HwuconInt* value)
 /* RETURN: 1, '*value' the factor here that is no sign and no '(' -- a
  *         '{name}' or an integer literal; 0, faulty (fault recorded).       */
 {
@@ -2236,7 +2295,7 @@ _derived_leaf(HwuconDerived* self, long long* value)
     {
         size_t         end = i;
         char*          raw;
-        long long      i_value; double f_value;
+        HwuconInt i_value; HwuconFloat f_value;
         int            why = 0;
         HwuconValueKind kind;
         while( end < self->n && (isalnum((unsigned char)self->text[end]) || self->text[end] == '_' || self->text[end] == '.') ) ++end;
@@ -2262,7 +2321,7 @@ _derived_leaf(HwuconDerived* self, long long* value)
  * bracket -- on the heap, so that brackets nest as deep as memory allows.
  * The order of the steps, and so the fault said first, is the descent's.  */
 typedef enum { HWUCON_D_SUM, HWUCON_D_PRODUCT, HWUCON_D_SIGN, HWUCON_D_BRACKET } HwuconDerivedRule;
-typedef struct { HwuconDerivedRule rule; int phase, sign; size_t i; long long value; } HwuconDerivedFrame;
+typedef struct { HwuconDerivedRule rule; int phase, sign; size_t i; HwuconInt value; } HwuconDerivedFrame;
 
 static void
 _derived_push(HwuconDerivedFrame** stack, size_t* n, size_t* size, HwuconDerivedRule rule, int sign, size_t i)
@@ -2274,12 +2333,12 @@ _derived_push(HwuconDerivedFrame** stack, size_t* n, size_t* size, HwuconDerived
 }
 
 static int
-_derived_expression(HwuconDerived* self, long long* out)
+_derived_expression(HwuconDerived* self, HwuconInt* out)
 /* RETURN: 1, '*out' a sum of terms; 0, faulty (one fault recorded).         */
 {
     HwuconDerivedFrame* stack = NULL;
     size_t             n = 0, size = 0;
-    long long          v = 0;         /* what the frame that ended computed */
+    HwuconInt          v = 0;         /* what the frame that ended computed */
     int                ok = 1;
     _derived_push(&stack, &n, &size, HWUCON_D_SUM, 0, 0);
     while( n && ok ) {
@@ -2302,8 +2361,8 @@ _derived_expression(HwuconDerived* self, long long* out)
                 int overflow_f = _mul_overflow_f(f->value, v);
                 if( ! (ok = _derived_checked(self, f->i, overflow_f, overflow_f ? 0 : f->value * v, &f->value)) ) break;
             } else {
-                int overflow_f = f->sign == '+' ? ((v > 0 && f->value > LLONG_MAX - v) || (v < 0 && f->value < LLONG_MIN - v))
-                                                : ((v < 0 && f->value > LLONG_MAX + v) || (v > 0 && f->value < LLONG_MIN + v));
+                int overflow_f = f->sign == '+' ? ((v > 0 && f->value > HWUCON_INT_MAX - v) || (v < 0 && f->value < HWUCON_INT_MIN - v))
+                                                : ((v < 0 && f->value > HWUCON_INT_MAX + v) || (v > 0 && f->value < HWUCON_INT_MIN + v));
                 if( ! (ok = _derived_checked(self, f->i, overflow_f,
                                              overflow_f ? 0 : f->sign == '+' ? f->value + v : f->value - v, &f->value)) ) break;
             }
@@ -2321,7 +2380,7 @@ _derived_expression(HwuconDerived* self, long long* out)
         }
         case HWUCON_D_SIGN:                           /* its factor ended   */
             n -= 1;
-            if( f->sign == '-' ) ok = _derived_checked(self, f->i, v == LLONG_MIN, v == LLONG_MIN ? 0 : -v, &v);
+            if( f->sign == '-' ) ok = _derived_checked(self, f->i, v == HWUCON_INT_MIN, v == HWUCON_INT_MIN ? 0 : -v, &v);
             break;
         case HWUCON_D_BRACKET:                        /* its sum ended      */
             n -= 1;
@@ -2372,7 +2431,7 @@ _parse_derived(HwuconCursor* cursor, HwuconPosition position, const HwuconScope*
     char*        joined = NULL;
     HwuconPiece*  piece  = NULL;
     HwuconDerived self;
-    long long    value;
+    HwuconInt    value;
     int          ok;
     for(;;) {
         const HwuconSourceLine* line;
@@ -2536,6 +2595,14 @@ _value_begin(HwuconCursor* cursor, int in_list_f, const HwuconScope* scope, Hwuc
         return HWUCON_VALUE_READ;
     }
 #   endif
+#   if ! HWUCON_STRINGS
+    if( c == '"' ) {
+        HWUCON_ABSENT(cursor, *position, "strings");
+        if( HwuconCursor_peek(cursor, 1) == '"' && HwuconCursor_peek(cursor, 2) == '"' ) _skip_long_text(cursor);
+        else                                                                             _given_back(_parse_quoted(cursor));
+        return HWUCON_VALUE_READ;
+    }
+#   else
     if( c == '"' ) {
         char* value;
         if( HwuconCursor_peek(cursor, 1) == '"' && HwuconCursor_peek(cursor, 2) == '"' ) {
@@ -2551,6 +2618,7 @@ _value_begin(HwuconCursor* cursor, int in_list_f, const HwuconScope* scope, Hwuc
         if( value ) { *node = _scalar(HWUCON_STR, *position); (*node)->value.s = value; }
         return HWUCON_VALUE_READ;
     }
+#   endif
     if( c == '$' && HwuconCursor_peek(cursor, 1) == '{' ) {
         _fault(cursor->fault, HWUCON_REFUSED, cursor->file, *position,
                "substitutions '${...}' do not exist here: a specification refers to nothing outside its file");

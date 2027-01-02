@@ -62,6 +62,13 @@ The parser in another language comes with the same package, as source files:
 
     hwucon.libs c ~/rig/hwucon     # writes the C port, says how to build with it
 
+For a small device the C parser is built with what a project needs: without
+variants, tables, strings or floats, with integers of 64, 32, 16 or 8 bits. A
+usual one takes 13 KB of flash on a Cortex-M4, the C library included
+(`hwucon/README.txt`, section 20):
+
+    cc -DHWUCON_WITHOUT_ALL -DHWUCON_WITH_STRINGS -DHWUCON_INT_BITS=32 ...
+
 One package, one number, from this repository alone.
 
 ## Colours in an editor

@@ -1,0 +1,372 @@
+
+--- 0
+    whole    { a: 0 }
+    int32    { a: 0 }
+    int16    { a: 0 }
+    int8     { a: 0 }
+    float32  { a: 0 }
+
+--- -0
+    whole    { a: 0 }
+    int32    { a: 0 }
+    int16    { a: 0 }
+    int8     { a: 0 }
+    float32  { a: 0 }
+
+--- 127
+    whole    { a: 127 }
+    int32    { a: 127 }
+    int16    { a: 127 }
+    int8     { a: 127 }
+    float32  { a: 127 }
+
+--- 128
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:4 SYNTAX: '128' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- -128
+    whole    { a: -128 }
+    int32    { a: -128 }
+    int16    { a: -128 }
+    int8     { a: -128 }
+    float32  { a: -128 }
+
+--- -129
+    whole    { a: -129 }
+    int32    { a: -129 }
+    int16    { a: -129 }
+    int8     1:4 SYNTAX: '-129' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -129 }
+
+--- - 128
+    whole    { a: -128 }
+    int32    { a: -128 }
+    int16    { a: -128 }
+    int8     { a: -128 }
+    float32  { a: -128 }
+
+--- 0x7F
+    whole    { a: 127 }
+    int32    { a: 127 }
+    int16    { a: 127 }
+    int8     { a: 127 }
+    float32  { a: 127 }
+
+--- 0x80
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:4 SYNTAX: '0x80' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- -0x80
+    whole    { a: -128 }
+    int32    { a: -128 }
+    int16    { a: -128 }
+    int8     { a: -128 }
+    float32  { a: -128 }
+
+--- 0xFF
+    whole    { a: 255 }
+    int32    { a: 255 }
+    int16    { a: 255 }
+    int8     1:4 SYNTAX: '0xFF' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 255 }
+
+--- 0b111_1111
+    whole    { a: 127 }
+    int32    { a: 127 }
+    int16    { a: 127 }
+    int8     { a: 127 }
+    float32  { a: 127 }
+
+--- 0o200
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:4 SYNTAX: '0o200' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- 0rCXXVII
+    whole    { a: 127 }
+    int32    { a: 127 }
+    int16    { a: 127 }
+    int8     { a: 127 }
+    float32  { a: 127 }
+
+--- 0rCXXVIII
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:4 SYNTAX: '0rCXXVIII' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- 32767
+    whole    { a: 32767 }
+    int32    { a: 32767 }
+    int16    { a: 32767 }
+    int8     1:4 SYNTAX: '32767' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 32767 }
+
+--- 32768
+    whole    { a: 32768 }
+    int32    { a: 32768 }
+    int16    1:4 SYNTAX: '32768' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '32768' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 32768 }
+
+--- -32768
+    whole    { a: -32768 }
+    int32    { a: -32768 }
+    int16    { a: -32768 }
+    int8     1:4 SYNTAX: '-32768' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -32768 }
+
+--- -32769
+    whole    { a: -32769 }
+    int32    { a: -32769 }
+    int16    1:4 SYNTAX: '-32769' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '-32769' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -32769 }
+
+--- 0x7FFF
+    whole    { a: 32767 }
+    int32    { a: 32767 }
+    int16    { a: 32767 }
+    int8     1:4 SYNTAX: '0x7FFF' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 32767 }
+
+--- 0xFFFF
+    whole    { a: 65535 }
+    int32    { a: 65535 }
+    int16    1:4 SYNTAX: '0xFFFF' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0xFFFF' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 65535 }
+
+--- -0x8000
+    whole    { a: -32768 }
+    int32    { a: -32768 }
+    int16    { a: -32768 }
+    int8     1:4 SYNTAX: '-0x8000' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -32768 }
+
+--- 0rMMMCMXCIX
+    whole    { a: 3999 }
+    int32    { a: 3999 }
+    int16    { a: 3999 }
+    int8     1:4 SYNTAX: '0rMMMCMXCIX' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 3999 }
+
+--- 2147483647
+    whole    { a: 2147483647 }
+    int32    { a: 2147483647 }
+    int16    1:4 SYNTAX: '2147483647' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '2147483647' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 2147483647 }
+
+--- 2_147_483_648
+    whole    { a: 2147483648 }
+    int32    1:4 SYNTAX: '2_147_483_648' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '2_147_483_648' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '2_147_483_648' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 2147483648 }
+
+--- -2147483648
+    whole    { a: -2147483648 }
+    int32    { a: -2147483648 }
+    int16    1:4 SYNTAX: '-2147483648' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '-2147483648' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -2147483648 }
+
+--- -2147483649
+    whole    { a: -2147483649 }
+    int32    1:4 SYNTAX: '-2147483649' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '-2147483649' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '-2147483649' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -2147483649 }
+
+--- 0x7FFF_FFFF
+    whole    { a: 2147483647 }
+    int32    { a: 2147483647 }
+    int16    1:4 SYNTAX: '0x7FFF_FFFF' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0x7FFF_FFFF' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 2147483647 }
+
+--- 0x8000_0000
+    whole    { a: 2147483648 }
+    int32    1:4 SYNTAX: '0x8000_0000' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '0x8000_0000' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0x8000_0000' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 2147483648 }
+
+--- 0xE000_E010
+    whole    { a: 3758153744 }
+    int32    1:4 SYNTAX: '0xE000_E010' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '0xE000_E010' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0xE000_E010' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 3758153744 }
+
+--- -0x8000_0000
+    whole    { a: -2147483648 }
+    int32    { a: -2147483648 }
+    int16    1:4 SYNTAX: '-0x8000_0000' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '-0x8000_0000' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -2147483648 }
+
+--- 9223372036854775807
+    whole    { a: 9223372036854775807 }
+    int32    1:4 SYNTAX: '9223372036854775807' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '9223372036854775807' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '9223372036854775807' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 9223372036854775807 }
+
+--- 9223372036854775808
+    whole    1:4 SYNTAX: '9223372036854775808' lies beyond the 64-bit signed integers (-9223372036854775808 .. 9223372036854775807)
+    int32    1:4 SYNTAX: '9223372036854775808' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '9223372036854775808' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '9223372036854775808' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  1:4 SYNTAX: '9223372036854775808' lies beyond the 64-bit signed integers (-9223372036854775808 .. 9223372036854775807)
+
+--- -9223372036854775808
+    whole    { a: -9223372036854775808 }
+    int32    1:4 SYNTAX: '-9223372036854775808' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '-9223372036854775808' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '-9223372036854775808' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -9223372036854775808 }
+
+--- 0xFFFF_FFFF_FFFF_FFFF
+    whole    { a: -1 }
+    int32    1:4 SYNTAX: '0xFFFF_FFFF_FFFF_FFFF' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '0xFFFF_FFFF_FFFF_FFFF' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0xFFFF_FFFF_FFFF_FFFF' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -1 }
+
+--- 0x1_0000_0000_0000_0000
+    whole    1:4 SYNTAX: '0x1_0000_0000_0000_0000' has more than 64 bits
+    int32    1:4 SYNTAX: '0x1_0000_0000_0000_0000' lies beyond the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:4 SYNTAX: '0x1_0000_0000_0000_0000' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:4 SYNTAX: '0x1_0000_0000_0000_0000' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  1:4 SYNTAX: '0x1_0000_0000_0000_0000' has more than 64 bits
+
+--- 00000000000000000000000000000000000000000000000000000000000000000000000000127
+    whole    { a: 127 }
+    int32    { a: 127 }
+    int16    { a: 127 }
+    int8     { a: 127 }
+    float32  { a: 127 }
+
+--- !{ 127 + 1 }
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:11 SYNTAX: the expression leaves the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- !{ -128 - 1 }
+    whole    { a: -129 }
+    int32    { a: -129 }
+    int16    { a: -129 }
+    int8     1:8 SYNTAX: '128' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: -129 }
+
+--- !{ 64 * 2 }
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:10 SYNTAX: the expression leaves the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- !{ -64 * 2 }
+    whole    { a: -128 }
+    int32    { a: -128 }
+    int16    { a: -128 }
+    int8     { a: -128 }
+    float32  { a: -128 }
+
+--- !{ 181 * 182 }
+    whole    { a: 32942 }
+    int32    { a: 32942 }
+    int16    1:11 SYNTAX: the expression leaves the 16-bit signed integers (-32768 .. 32767)
+    int8     1:7 SYNTAX: '181' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 32942 }
+
+--- !{ 65536 * 32768 }
+    whole    { a: 2147483648 }
+    int32    1:13 SYNTAX: the expression leaves the 32-bit signed integers (-2147483648 .. 2147483647)
+    int16    1:7 SYNTAX: '65536' lies beyond the 16-bit signed integers (-32768 .. 32767)
+    int8     1:7 SYNTAX: '65536' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 2147483648 }
+
+--- !{ -(-128) }
+    whole    { a: 128 }
+    int32    { a: 128 }
+    int16    { a: 128 }
+    int8     1:10 SYNTAX: '128' lies beyond the 8-bit signed integers (-128 .. 127)
+    float32  { a: 128 }
+
+--- !{ 3 * 5 - 20 }
+    whole    { a: -5 }
+    int32    { a: -5 }
+    int16    { a: -5 }
+    int8     { a: -5 }
+    float32  { a: -5 }
+
+--- 0.5
+    whole    { a: 0.5f }
+    int32    { a: 0.5f }
+    int16    { a: 0.5f }
+    int8     { a: 0.5f }
+    float32  { a: 0.5f }
+
+--- 1e38
+    whole    { a: 1e+38f }
+    int32    { a: 1e+38f }
+    int16    { a: 1e+38f }
+    int8     { a: 1e+38f }
+    float32  { a: 1e+38f }
+
+--- 3.5e38
+    whole    { a: 3.5e+38f }
+    int32    { a: 3.5e+38f }
+    int16    { a: 3.5e+38f }
+    int8     { a: 3.5e+38f }
+    float32  1:4 SYNTAX: '3.5e38' lies beyond the range of a 32-bit float
+
+--- -1e39
+    whole    { a: -1e+39f }
+    int32    { a: -1e+39f }
+    int16    { a: -1e+39f }
+    int8     { a: -1e+39f }
+    float32  1:4 SYNTAX: '-1e39' lies beyond the range of a 32-bit float
+
+--- 1e308
+    whole    { a: 1e+308f }
+    int32    { a: 1e+308f }
+    int16    { a: 1e+308f }
+    int8     { a: 1e+308f }
+    float32  1:4 SYNTAX: '1e308' lies beyond the range of a 32-bit float
+
+--- 1e309
+    whole    1:4 SYNTAX: '1e309' lies beyond the range of a float
+    int32    1:4 SYNTAX: '1e309' lies beyond the range of a float
+    int16    1:4 SYNTAX: '1e309' lies beyond the range of a float
+    int8     1:4 SYNTAX: '1e309' lies beyond the range of a float
+    float32  1:4 SYNTAX: '1e309' lies beyond the range of a 32-bit float
+
+--- 0.1
+    whole    { a: 0.1f }
+    int32    { a: 0.1f }
+    int16    { a: 0.1f }
+    int8     { a: 0.1f }
+    float32  { a: 0.1f }
+
+--- 16777217.0
+    whole    { a: 1.67772e+07f }
+    int32    { a: 1.67772e+07f }
+    int16    { a: 1.67772e+07f }
+    int8     { a: 1.67772e+07f }
+    float32  { a: 1.67772e+07f }
+<hwut-end>

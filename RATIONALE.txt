@@ -1143,3 +1143,32 @@ COST      The first spec with a unit takes the time of reading pint's units.
           A text states a string, "5 s": HWUCON has no number with a unit.
 GRAVEYARD A table of our own, 1051 units by factor and exponents, 35 KB: what
           another language will need, and a second truth beside pint here.
+
+
+T-56  THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (2027-01-02)
+PROBLEM   MEASURED: a configuration of 259 bytes took 80 KB of heap and 9.5 KB
+          of stack at the peak, on 32 bits. The first block was 64 KB, the
+          tables of paths began with 256 records, twelve buffers of 4 KB stood
+          on the stack, a scalar took as many bytes as an object.
+DECISION  Ordered 2027-01-02. First what every text pays, without a switch:
+          blocks and tables begin small and double, nothing formats into a
+          buffer on the stack, A NODE ENDS WITH WHAT ITS KIND HOLDS. 6.4 KB
+          and 1.3 KB. 40000 random texts are read as before, and faster.
+          Then a switch per form and the widths of the numbers ("tailor the
+          data types"), by the preprocessor: README H-103.
+          A FORM LEFT OUT IS A FAULT, AND SO IS A NUMBER THE BITS DO NOT HOLD.
+          A tailored reader says less, never otherwise. Hexadecimal keeps its
+          value: with 32 bits '0xE000_E010' is a fault, though its pattern
+          would fit; read as -536813552 it would be another number in every
+          expression above it.
+          'HWUCON_RESIZE' at compile time, not the slot 'allocator' of
+          'HwuconReading': one branch less per request, and it is known to
+          whoever gives a tree back. The slot stays refused.
+PROOF     One program holds 22 builds ('test-tailored.c') and reads 4000 random
+          texts with each: the same as the whole reader, or a fault.
+COST      150 '#if's in 'hwucon.c'. Whoever changes the parser builds the page:
+          a warning in any build is an error there.
+GRAVEYARD One file per form, joined by the linker: the forms meet in the same
+          functions, and a file left out is an unresolved name, no fault.
+          Globs and regular expressions as a switch: the parser has none; they
+          are the laws' of a spec, and those are Python's alone so far.

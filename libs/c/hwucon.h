@@ -48,6 +48,8 @@
  *
  *     HWUCON_WITHOUT_VARIANTS     'variants [ ... ]', '@OS.WINDOWS { ... }'
  *     HWUCON_WITHOUT_TABLES       folded tables, 'pins [ a, b ] { ... }'
+ *     HWUCON_WITHOUT_STRINGS      "..." as a value, templates and long texts
+ *                                 with it; a key may still carry quotes
  *     HWUCON_WITHOUT_TEMPLATES    '$"..."'
  *     HWUCON_WITHOUT_EXPRESSIONS  '!{ ... }'
  *     HWUCON_WITHOUT_JOINS        '~[ ... ]'
@@ -60,9 +62,13 @@
  *     HWUCON_WITHOUT_STREAM       'Hwucon_parse_stream', and with it <stdio.h>
  *     HWUCON_WITHOUT_REPR         'HwuconNode_value_repr'
  *
+ *     HWUCON_INT_BITS=64          64, 32, 16 or 8: an integer, 'HwuconInt'
+ *     HWUCON_FLOAT_BITS=64        64 or 32: a float, 'HwuconFloat'
+ *
  * HWUCON_WITHOUT_ALL takes all of them; HWUCON_WITH_<...> beside it gives one
  * back. A FORM THAT IS NOT BUILT IN IS A FAULT where a text holds it, of the
- * kind HWUCON_REFUSED: what is read, every reader reads alike.
+ * kind HWUCON_REFUSED, and an integer beyond the bits is one, never cut:
+ * WHAT IS READ, EVERY READER READS ALIKE -- a 32-bit float as near as it can.
  *
  * THE MEMORY. 'HWUCON_RESIZE' names a function of the program's in place of
  * 'realloc' and 'free': 'void* f(void* block, size_t size)', 'block' NULL for
@@ -75,6 +81,12 @@
 #   endif
 #   if ! defined(HWUCON_WITH_TABLES) && ! defined(HWUCON_WITHOUT_TABLES)
 #       define HWUCON_WITHOUT_TABLES
+#   endif
+#   if defined(HWUCON_WITH_TEMPLATES) || defined(HWUCON_WITH_LONG_TEXTS)
+#       define HWUCON_WITH_STRINGS                     /* both are strings  */
+#   endif
+#   if ! defined(HWUCON_WITH_STRINGS) && ! defined(HWUCON_WITHOUT_STRINGS)
+#       define HWUCON_WITHOUT_STRINGS
 #   endif
 #   if ! defined(HWUCON_WITH_TEMPLATES) && ! defined(HWUCON_WITHOUT_TEMPLATES)
 #       define HWUCON_WITHOUT_TEMPLATES
@@ -111,22 +123,81 @@
 #   endif
 #endif
 
+#ifdef HWUCON_WITHOUT_STRINGS
+#   ifndef HWUCON_WITHOUT_TEMPLATES
+#       define HWUCON_WITHOUT_TEMPLATES
+#   endif
+#   ifndef HWUCON_WITHOUT_LONG_TEXTS
+#       define HWUCON_WITHOUT_LONG_TEXTS
+#   endif
+#endif
+
+#ifndef HWUCON_INT_BITS
+#   define HWUCON_INT_BITS 64
+#endif
+#if HWUCON_INT_BITS != 64 && HWUCON_INT_BITS != 32 && HWUCON_INT_BITS != 16 && HWUCON_INT_BITS != 8
+#   error "HWUCON_INT_BITS is 64, 32, 16 or 8"
+#endif
+#ifdef HWUCON_WITHOUT_FLOATS
+#   undef  HWUCON_FLOAT_BITS
+#   define HWUCON_FLOAT_BITS 0
+#elif ! defined(HWUCON_FLOAT_BITS)
+#   define HWUCON_FLOAT_BITS 64
+#elif HWUCON_FLOAT_BITS != 64 && HWUCON_FLOAT_BITS != 32
+#   error "HWUCON_FLOAT_BITS is 64 or 32"
+#endif
+
 /* A PROGRAM AND A READER BUILT DIFFERENTLY DO NOT LINK: where the tree looks
  * otherwise, the function that makes it has another name.                  */
-#if defined(HWUCON_WITHOUT_POSITIONS) && defined(HWUCON_WITHOUT_VARIANTS)
-#   define Hwucon_parse        Hwucon_parse_without_positions_variants
-#   define Hwucon_parse_stream Hwucon_parse_stream_without_positions_variants
-#elif defined(HWUCON_WITHOUT_POSITIONS)
-#   define Hwucon_parse        Hwucon_parse_without_positions
-#   define Hwucon_parse_stream Hwucon_parse_stream_without_positions
-#elif defined(HWUCON_WITHOUT_VARIANTS)
-#   define Hwucon_parse        Hwucon_parse_without_variants
-#   define Hwucon_parse_stream Hwucon_parse_stream_without_variants
+#if HWUCON_INT_BITS != 64 || HWUCON_FLOAT_BITS == 32 || defined(HWUCON_WITHOUT_STRINGS) \
+    || defined(HWUCON_WITHOUT_POSITIONS) || defined(HWUCON_WITHOUT_VARIANTS)
+#   ifdef HWUCON_WITHOUT_STRINGS
+#       define HWUCON_TAG_S _no_strings
+#   else
+#       define HWUCON_TAG_S
+#   endif
+#   ifdef HWUCON_WITHOUT_POSITIONS
+#       define HWUCON_TAG_P _no_positions
+#   else
+#       define HWUCON_TAG_P
+#   endif
+#   ifdef HWUCON_WITHOUT_VARIANTS
+#       define HWUCON_TAG_V _no_variants
+#   else
+#       define HWUCON_TAG_V
+#   endif
+#   define HWUCON_NAMED_(NAME, I, F, S, P, V) NAME##_int##I##_float##F##S##P##V
+#   define HWUCON_NAMED(NAME, I, F, S, P, V)  HWUCON_NAMED_(NAME, I, F, S, P, V)
+#   define Hwucon_parse \
+        HWUCON_NAMED(Hwucon_parse,        HWUCON_INT_BITS, HWUCON_FLOAT_BITS, HWUCON_TAG_S, HWUCON_TAG_P, HWUCON_TAG_V)
+#   define Hwucon_parse_stream \
+        HWUCON_NAMED(Hwucon_parse_stream, HWUCON_INT_BITS, HWUCON_FLOAT_BITS, HWUCON_TAG_S, HWUCON_TAG_P, HWUCON_TAG_V)
 #endif
 
 #include <stddef.h>
+#include <stdint.h>
 #ifndef HWUCON_WITHOUT_STREAM
 #   include <stdio.h>
+#endif
+
+#if HWUCON_INT_BITS == 64
+typedef long long HwuconInt;
+#   define HWUCON_INT_MAX 9223372036854775807LL
+#elif HWUCON_INT_BITS == 32
+typedef int32_t   HwuconInt;
+#   define HWUCON_INT_MAX INT32_MAX
+#elif HWUCON_INT_BITS == 16
+typedef int16_t   HwuconInt;
+#   define HWUCON_INT_MAX INT16_MAX
+#else
+typedef int8_t    HwuconInt;
+#   define HWUCON_INT_MAX INT8_MAX
+#endif
+#define HWUCON_INT_MIN (-HWUCON_INT_MAX - 1)
+#if HWUCON_FLOAT_BITS == 32
+typedef float     HwuconFloat;
+#elif HWUCON_FLOAT_BITS == 64
+typedef double    HwuconFloat;
 #endif
 
 typedef struct { int line; int column; } HwuconPosition;
@@ -164,12 +235,25 @@ typedef struct {
  * made by the functions below, never by 'malloc(sizeof(HwuconNode))'.      */
 typedef struct HwuconNode {
     HwuconNodeKind  kind;
+    HwuconValueKind value_kind;      /* of a scalar                        */
 #ifndef HWUCON_WITHOUT_POSITIONS
     HwuconPosition  position;
 #endif
     /* HWUCON_SCALAR */
-    HwuconValueKind value_kind;
-    union { int b; long long i; double f; char* s; } value;
+    union {
+        HwuconInt   i;
+#if HWUCON_INT_BITS < 32
+        signed char b;
+#else
+        int         b;
+#endif
+#ifndef HWUCON_WITHOUT_FLOATS
+        HwuconFloat f;
+#endif
+#ifndef HWUCON_WITHOUT_STRINGS
+        char*       s;
+#endif
+    } value;
     /* HWUCON_LIST */
     struct HwuconNode** item;   size_t item_n, item_capacity;
     /* HWUCON_OBJECT */
@@ -233,10 +317,12 @@ HwuconNode*  Hwucon_parse_stream(FILE* stream, const char* file, HwuconFaultList
 #endif
 HwuconNode*  Hwucon_givens(const HwuconNode* document);
 HwuconNode*  Hwucon_symbol_table(void);
+#ifndef HWUCON_WITHOUT_STRINGS
 void        Hwucon_symbol_str(HwuconNode* table, const char* key, const char* value);
-void        Hwucon_symbol_int(HwuconNode* table, const char* key, long long value);
+#endif
+void        Hwucon_symbol_int(HwuconNode* table, const char* key, HwuconInt value);
 #ifndef HWUCON_WITHOUT_FLOATS
-void        Hwucon_symbol_float(HwuconNode* table, const char* key, double value);
+void        Hwucon_symbol_float(HwuconNode* table, const char* key, HwuconFloat value);
 #endif
 void        Hwucon_symbol_bool(HwuconNode* table, const char* key, int value);
 void        HwuconNode_free(HwuconNode* self);

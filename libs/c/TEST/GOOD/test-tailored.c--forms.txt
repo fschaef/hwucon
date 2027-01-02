@@ -1,0 +1,145 @@
+
+--- a: 1, b: true, c: null, d: [ 1, [ ] ], e { f.g: 0x1F }
+    whole        { a: 1 b: true c: null d: [ 1 [ ] ] e: { f: { g: 31 } } }
+    the other 21 as the whole
+
+--- a: "x", b: 1
+    whole        { a: "x" b: 1 }
+    strings      { b: 1 }
+                 1:4 REFUSED: this reader is built without strings
+    all          { b: 1 }
+                 1:4 REFUSED
+    the other 19 as the whole
+
+--- a: $"x", b: 1
+    whole        { a: "x" b: 1 }
+    strings      { b: 1 }
+                 1:4 REFUSED: this reader is built without templates: '$"..."'
+    templates    { b: 1 }
+                 1:4 REFUSED: this reader is built without templates: '$"..."'
+    all          { b: 1 }
+                 1:4 REFUSED
+    device       { b: 1 }
+                 1:4 REFUSED
+    the other 17 as the whole
+
+--- a: !{ 1 + 2 * 3 }, b: 1
+    whole        { a: 7 b: 1 }
+    expressions  { b: 1 }
+                 1:4 REFUSED: this reader is built without expressions: '!{ ... }'
+    all          { b: 1 }
+                 1:4 REFUSED
+    device       { b: 1 }
+                 1:4 REFUSED
+    the other 18 as the whole
+
+--- a: [ 1, 2 ], b: ~[ {a}, 3 ], c: 1
+    whole        { a: [ 1 2 ] b: [ 1 2 3 ] c: 1 }
+    joins        { a: [ 1 2 ] c: 1 }
+                 1:17 REFUSED: this reader is built without list relations: '~[ ... ]'
+    all          { a: [ 1 2 ] c: 1 }
+                 1:17 REFUSED
+    device       { a: [ 1 2 ] c: 1 }
+                 1:17 REFUSED
+    the other 18 as the whole
+
+--- a: """
+   x
+     y }
+   """
+b: 1
+    whole        { a: "x
+  y }" b: 1 }
+    strings      { b: 1 }
+                 1:4 REFUSED: this reader is built without strings
+    long_texts   { b: 1 }
+                 1:4 REFUSED: this reader is built without texts of several lines
+    all          { b: 1 }
+                 1:4 REFUSED
+    device       { b: 1 }
+                 1:4 REFUSED
+    the other 17 as the whole
+
+--- a: $"""
+   x }
+   """
+b: 1
+    whole        { b: 1 }
+                 1:4 SYNTAX: a lone '}': a brace is written '}}'
+    strings      { b: 1 }
+                 1:4 REFUSED: this reader is built without templates: '$"..."'
+    templates    { b: 1 }
+                 1:4 REFUSED: this reader is built without templates: '$"..."'
+    long_texts   { b: 1 }
+                 1:4 REFUSED: this reader is built without texts of several lines
+    fault_texts  { b: 1 }
+                 1:4 SYNTAX
+    all          { b: 1 }
+                 1:4 REFUSED
+    device       { b: 1 }
+                 1:4 REFUSED
+    the other 15 as the whole
+
+--- a: 1.5, b: 1
+    whole        { a: 1.5f b: 1 }
+    floats       { b: 1 }
+                 1:4 REFUSED: '1.5' is a float: this reader is built without floats
+    all          { b: 1 }
+                 1:4 REFUSED
+    the other 19 as the whole
+
+--- a: 0rXIV, b: 1
+    whole        { a: 14 b: 1 }
+    roman        { b: 1 }
+                 1:4 REFUSED: '0rXIV' is a roman numeral: this reader is built without them
+    all          { b: 1 }
+                 1:4 REFUSED
+    device       { b: 1 }
+                 1:4 REFUSED
+    the other 18 as the whole
+
+--- a [ x, y ] { r: [ 1, 2 ]
+ s: [ 3, 4 ] }
+b: 1
+    whole        { a: { r: { x: 1 y: 2 } s: { x: 3 y: 4 } } b: 1 }
+    tables       { b: 1 }
+                 1:1 REFUSED: this reader is built without folded tables: '<key> [ ... ] { ... }'; a list is written '<key>: [ ... ]'
+    all          { b: 1 }
+                 1:1 REFUSED
+    device       { b: 1 }
+                 1:1 REFUSED
+    the other 18 as the whole
+
+--- variants [ @OS [ WINDOWS ] ]
+a: 1
+@OS.WINDOWS {
+    a: 2
+}
+b: 1
+    whole        { a: 1 b: 1 }
+    variants     { a: 1 b: 1 }
+                 1:1 REFUSED: this reader is built without variants: 'variants [ ... ]'
+                 3:1 REFUSED: this reader is built without variants: '@<NAMESPACE>.<VARIANT> { ... }'
+    all          { a: 1 b: 1 }
+                 1:1 REFUSED
+                 3:1 REFUSED
+    device       { a: 1 b: 1 }
+                 1:1 REFUSED
+                 3:1 REFUSED
+    the other 18 as the whole
+
+--- given { k: 1 }
+a: 1
+    whole        { a: 1 }
+    the other 21 as the whole
+
+--- "a key": 1, "b" { c: 2 }
+    whole        { a key: 1 b: { c: 2 } }
+    the other 21 as the whole
+
+--- a: 1
+b c: 2
+d: 3
+    whole        { a: 1 b c: 2 d: 3 }
+    the other 21 as the whole
+<hwut-end>

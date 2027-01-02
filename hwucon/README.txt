@@ -1572,3 +1572,65 @@ FROM THE COMMAND LINE, for a program in any language:
 
 The validator is the reference's alone (Python). A spec is HWUCON: each of
 the other implementations reads it.
+
+______________________________________________________________________________
+20 A READER TO MEASURE: THE C PARSER FOR A SMALL DEVICE
+______________________________________________________________________________
+
+H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
+     all features that take extra mem optional ..., such that an embedded
+     developer can tailor the parser to her/his needs"). Everything is in,
+     unless the compiler is told otherwise -- for 'hwucon.c' AND for every
+     file that includes 'hwucon.h':
+
+         HWUCON_WITHOUT_VARIANTS      '@OS.WINDOWS { ... }'      section 16
+         HWUCON_WITHOUT_TABLES        'pins [ a, b ] { ... }'    section 18
+         HWUCON_WITHOUT_STRINGS       "..." as a value; a key may still carry
+                                      quotes
+         HWUCON_WITHOUT_TEMPLATES     '$"..."'                   H-21
+         HWUCON_WITHOUT_EXPRESSIONS   '!{ ... }'                 H-37
+         HWUCON_WITHOUT_JOINS         '~[ ... ]'                 H-76
+         HWUCON_WITHOUT_LONG_TEXTS    texts of several lines     H-16
+         HWUCON_WITHOUT_FLOATS        1.5
+         HWUCON_WITHOUT_ROMAN         0rIV
+         HWUCON_WITHOUT_UTF16         UTF-16; UTF-8 is always read
+         HWUCON_WITHOUT_POSITIONS     the places in the tree; a fault keeps
+                                      its own
+         HWUCON_WITHOUT_FAULT_TEXTS   the words of a fault; its kind and its
+                                      place stay
+         HWUCON_WITHOUT_STREAM        'Hwucon_parse_stream', <stdio.h>
+         HWUCON_WITHOUT_REPR          'HwuconNode_value_repr'
+         HWUCON_INT_BITS=64           or 32, 16, 8: 'HwuconInt'
+         HWUCON_FLOAT_BITS=64         or 32: 'HwuconFloat'
+
+     HWUCON_WITHOUT_ALL leaves out all that can be, HWUCON_WITH_<...> beside
+     it takes one in again. A usual device:
+
+         -DHWUCON_WITHOUT_ALL -DHWUCON_WITH_STRINGS -DHWUCON_INT_BITS=32
+
+     WHAT IS READ, EVERY READER READS ALIKE (H-4). A form that is left out is
+     a fault of the kind REFUSED where a text holds it: never read as
+     something else, never passed over. So is an integer that the bits do not
+     hold: '0xFFFF_FFFF' is 4294967295 everywhere, and a fault with 32 bits,
+     never -1. A 32-bit float is the nearest there is; one beyond is a fault.
+
+     A PROGRAM AND A PARSER BUILT WITH OTHER SWITCHES DO NOT LINK, where the
+     tree would look different.
+
+     THE MEMORY grows with the text. The program may name its own:
+     '-DHWUCON_RESIZE=my_resize' in place of 'realloc' and 'free', and
+     'HWUCON_OUT_OF_MEMORY()' for the day it gives none -- 'abort()' if nothing
+     else is said; it must not return.
+
+     MEASURED 2027-01-02, a configuration of 259 bytes; heap and stack at
+     their peak on 32 bits, flash linked for a Cortex-M4 with newlib-nano, the
+     C library within:
+
+         build                                  heap     stack    flash
+         whole                                  6.3 KB   1.2 KB   58.8 KB
+         all left out, strings, 32-bit          2.7 KB   0.7 KB   13.4 KB
+         the same, and 32-bit floats            2.7 KB   0.7 KB   32.1 KB
+
+     The floats' 19 KB are the C library's 'strtof'. A scalar takes 24 bytes
+     in the first, 8 in the others.
+     shown by: tailored 'forms', 'numbers', 'same', 'memory' (C)

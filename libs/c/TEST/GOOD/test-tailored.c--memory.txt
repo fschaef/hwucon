@@ -1,0 +1,4 @@
+    a small text of 122 bytes: all given back: True, below 16 KB at its peak: True
+    a rich  text of 498 bytes: all given back: True, below 64 KB at its peak: True
+    where the memory ends, whichever request it is: the program was asked each time
+<hwut-end>

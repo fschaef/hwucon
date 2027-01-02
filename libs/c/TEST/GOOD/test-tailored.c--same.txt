@@ -1,0 +1,23 @@
+    texts without a fault: some yes, all no
+    variants     reads some of them,   otherwise than the whole: 0
+    tables       reads some of them,   otherwise than the whole: 0
+    strings      reads some of them,   otherwise than the whole: 0
+    templates    reads some of them,   otherwise than the whole: 0
+    expressions  reads some of them,   otherwise than the whole: 0
+    joins        reads some of them,   otherwise than the whole: 0
+    long_texts   reads some of them,   otherwise than the whole: 0
+    floats       reads some of them,   otherwise than the whole: 0
+    roman        reads some of them,   otherwise than the whole: 0
+    utf16        reads every one of them, otherwise than the whole: 0
+    positions    reads every one of them, otherwise than the whole: 0
+    fault_texts  reads every one of them, otherwise than the whole: 0
+    stream       reads every one of them, otherwise than the whole: 0
+    repr         reads every one of them, otherwise than the whole: 0
+    all          reads some of them,   otherwise than the whole: 0
+    int32        reads some of them,   otherwise than the whole: 0
+    int16        reads some of them,   otherwise than the whole: 0
+    int8         reads some of them,   otherwise than the whole: 0
+    float32      reads every one of them, otherwise than the whole: 0
+    device       reads some of them,   otherwise than the whole: 0
+    own          reads every one of them, otherwise than the whole: 0
+<hwut-end>

@@ -1,0 +1,2 @@
+The C parser is built with what a project needs: each form of the language, the places in the tree, the texts of faults and the reading of a stream can be left out, integers have 64, 32, 16 or 8 bits, floats 64 or 32, and the memory may be the program's own. What a tailored parser reads it reads as the whole one does; what it does not, is a fault.
+README of hwucon, H-103; ruled 2027-01-02.
