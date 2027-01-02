@@ -1,5 +1,6 @@
 name: publish
-#  A RELEASE: THE PACKAGE 'hwucon' TO PyPI. In this order, and each step only
+#  A RELEASE: THE PACKAGE 'hwucon' TO PyPI, and as 'python3-hwucon_*_all.deb'
+#  onto the release itself. In this order, and each step only
 #  over the one before:
 #
 #      1  BUILT      the wheel, from the commit ('adm/build.py')
@@ -8,12 +9,17 @@ name: publish
 #                    stops the release HERE, in the first minute -- not after
 #                    the census, at the upload (hwut's 2.0.0a3 failed exactly
 #                    there, 2026-12-30)
+#                    The Debian package is made from that very wheel
+#                    ('adm/deb.py') and tried in a fresh Debian and a fresh
+#                    Ubuntu ('adm/trial-deb.sh')
 #      3  CENSUS     every page of the repository, green
 #      4  UPLOADED   THAT VERY FILE: 'pypi' builds nothing, it takes the
-#                    artifact of step 1
+#                    artifact of step 1; so does 'debian', whose file goes
+#                    onto the release
 #
 #  A TRIAL: 'workflow_dispatch' runs 1 to 3 on the branch chosen; nothing
-#  goes to PyPI. The wheel is the run's artifact 'dist'.
+#  goes to PyPI or onto a release. The wheel is the run's artifact 'dist', the
+#  Debian package 'debian'.
 #
 #  NO KEY STANDS HERE: PyPI trusts this workflow of this repository (a
 #  'trusted publisher' of the project 'hwucon', environment 'pypi').
@@ -55,6 +61,15 @@ jobs:
         with:
           name: dist
           path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+      - name: 2 the Debian package, tried in fresh systems
+        run: |
+          python3 adm/deb.py "$RUNNER_TEMP"/dist/hwucon-*.whl "$RUNNER_TEMP/debian"
+          sh adm/trial-deb.sh "$RUNNER_TEMP/debian"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian
+          path: ${{ runner.temp }}/debian/
           if-no-files-found: error
       - name: nothing left in the tree
         run: test -z "$(git status -s)" || { git status -s; exit 1; }
@@ -98,3 +113,20 @@ jobs:
           path: dist/
       - name: 4 uploaded, that very file
         uses: pypa/gh-action-pypi-publish@release/v1
+  debian:
+    needs: packages
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write          # the package goes onto the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: debian
+          path: debian/
+      - name: 4 onto the release, that very file
+        #  GitHub writes '.' for the '~' of the file's name; the version
+        #  within the package keeps it.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" debian/*.deb --repo "$GITHUB_REPOSITORY"

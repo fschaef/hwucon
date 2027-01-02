@@ -21,6 +21,11 @@ same in every language, fault for fault and column for column.
 
     pip install hwucon
 
+On Debian and Ubuntu also as a package of the system, from the
+[release](https://github.com/fschaef/hwucon/releases):
+
+    sudo apt-get install ./python3-hwucon_*.deb
+
 Python 3.11 or later, nothing else. The faces `hwucon.to.json`, `.toml`,
 `.xml`, `.csv`, `.hocon` and `hwucon.from.*` convert a file.
 
@@ -107,6 +112,11 @@ The package itself, built and tried where nothing else is installed:
 
     pip install -r adm/requirements-build.txt
     python3 adm/build.py dist/ && sh adm/trial.sh dist/
+
+The Debian package, made from that wheel, and tried in a fresh Debian and a
+fresh Ubuntu (podman or docker):
+
+    python3 adm/deb.py dist/hwucon-*.whl deb/ && sh adm/trial-deb.sh deb/
 
 ## Where it comes from
 

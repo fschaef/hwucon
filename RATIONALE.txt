@@ -1097,3 +1097,22 @@ GRAVEYARD Built first on the same day, and struck: a name as an object of
           One alone as a list of one: a shape the spec did not show.
           Pydantic: it knows no line and column, and turns "5" into 5.
           Generated source on the disk: a second thing to keep in step.
+
+
+T-54  THE DEBIAN PACKAGE IS MADE FROM THE WHEEL (2027-01-02)
+PROBLEM   hwut's Debian package depends on 'python3-hwucon', and Debian has
+          none: 'apt' refuses hwut.
+DECISION  Ordered 2027-01-02. 'adm/deb.py' lays out the files of the wheel as
+          Debian has them: one content, whether 'pip' or 'apt' brings it, and
+          the released wheel of an older version gives its package too. The
+          release workflow tries it in a fresh debian:13 and ubuntu:24.04 and
+          puts it onto the release.
+          THE METADATA GOES IN ('hwucon-<version>.dist-info'): hwut asks it
+          for the version. Without 'RECORD', by which 'pip uninstall' would
+          take away what is dpkg's.
+          THE VERSION HAS A TILDE, '0.1.0~a3': Debian sorts '0.1.0a3' after
+          '0.1.0', and nobody would be upgraded to the final version.
+COST      The file on the release is called '..._0.1.0.a3_all.deb': GitHub
+          writes '.' for '~'. The version within is right.
+GRAVEYARD 'debhelper' and a 'debian/' directory: a second description of what
+          'pyproject.toml' states, for a package that Debian does not build.
