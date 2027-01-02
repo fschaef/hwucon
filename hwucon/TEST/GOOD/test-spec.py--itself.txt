@@ -5,28 +5,28 @@
     spec                     as 'entry', REQUIRED -- the text that is described, from its outermost level
     rule                      -- groups that stand in two or more places
         <rule>               as 'entry'
-    words                    a list of strings, each once -- words of the program that uses the spec: admitted everywhere, not looked into
+    words                    a string or a list of them, each once -- words of the program that uses the spec: admitted everywhere, not looked into
 
     entry:
         kind                 a list of 1, each one of: "string", "integer", "float", "number", "boolean", "any" -- in '[ ]': a list of them, where one alone is a list of one
-        or                   a list of values, not empty -- values admitted beside the kind
-        one_of               a list of values, not empty -- the only values admitted
-        range                a list of 2 values -- the least and the greatest; null: no bound
-        above                a number -- greater than this
-        below                a number -- less than this
-        pattern              a string -- a regular expression the whole string fits
+        or                   a value or a list of them, not empty -- values admitted beside the kind
+        one_of               a value or a list of them, not empty -- the only values admitted
+        constraint           a string or a list of them, not empty -- of a number: '>= 1, <= 9', all of it holds; of a list, one
+        glob                 a string or a list of them, not empty -- of a string: '*.c'; of a list, one fits
+        regex                a string or a list of them, not empty -- of a string: the whole fits; of a list, one fits
         not_empty            true or false -- a string holds more than blanks, a list an item
-        length               an integer, at least 1 -- how many items the list has
+        length               an integer, >= 1 -- how many items the list has
         once                 true or false -- no item stands twice
-        use                  a list of strings, not empty, each once -- the rules whose names stand here too
+        use                  a string or a list of them, not empty, each once -- the rules whose names stand here too
         short_for            a string -- the name that a value alone, without '{ }', is the value of
         list_of_names        true or false -- a list of names reads as one empty section each
-        name_pattern         a string -- of a '<name>': a regular expression the whole name fits
+        name_glob            a string or a list of them, not empty -- of a '<name>': as 'glob', for the name
+        name_regex           a string or a list of them, not empty -- of a '<name>': as 'regex', for the name
         said                 a string -- how faults name this section: host '<host>'
         unknown              a string -- the fault of an unknown name in it, in place of the usual one
         required             true or false -- not to state it is a fault
         missing              a string -- that fault, in place of the usual one
-        needs                a list of strings, not empty -- the names that are stated beside it
+        needs                a string or a list of them, not empty -- the names that are stated beside it
         gone                 a string, not empty -- the name is refused; this is the remedy
         check                a string, not empty -- the function of the program that has the last word
         text                 a string -- the fault of a wrong value, in place of the usual one

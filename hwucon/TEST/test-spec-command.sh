@@ -32,7 +32,7 @@ run() {         # <args...>: the call, what it says, its exit status
 cat > rig.spec.hwucon <<'TEXT'
 spec {
     title { kind: "string", required: true, doc: "what the rig is" }
-    port  { kind: "integer", range: [ 1, 65535 ] }
+    port  { kind: "integer", constraint: ">= 1, <= 65535" }
     image { kind: "string", check: "file_stands" }
 }
 TEXT

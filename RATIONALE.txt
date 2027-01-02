@@ -1061,6 +1061,10 @@ DECISION  Ruled 2026-08-24 and 2026-12-29, collected in hwut's intend/86. One
           does not compile -- are code beside it.
           EVERY FAULT OF A VALUE SAYS THE WHOLE OF WHAT IS ADMITTED, made from
           the words: one sentence per value, not one per rule it breaks.
+          CONSTRAINTS, ruled 2027-01-02: "A tiny constraint language: '>, <,
+          >=, <='", and for a string 'glob' and 'regex', one text or a list,
+          a list or-ed. So a list is 'or' for a number too, and in one text
+          the comma is 'and' ('hwucon/constraint.py').
           WHAT NEEDS CODE is 'check', one hook: a value to keep, or why not.
           Nothing is raised.
           THE NAMES 'VOCABULARY' AND 'TYPE' of its faults are hwut's.
@@ -1076,6 +1080,8 @@ GRAVEYARD Pydantic: it knows no line and column, and turns "5" into 5.
           Generated source on the disk: a second thing to keep in step. A
           member list under a word of its own ('keys { ... }', as JSON Schema
           has 'properties'): one level more than the data has, everywhere. The
+          bounds as words of their own ('range', 'above', 'below'): three
+          words, and a 'null' in a pair, for what four signs say. The
           kind as a small language in a string ("integer, 1 to 9"): a second
           grammar, without positions. 'gone' as one list at the end: away from
           the place it speaks of.

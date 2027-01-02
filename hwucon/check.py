@@ -30,6 +30,11 @@ def _read(path):
     with open(path, "rb") as stream: return stream.read()
 
 
+def _written(fault_list, stdout):
+    """RETURN: None. Each fault on a line of 'stdout'."""
+    for fault in fault_list: stdout.write("%s\n" % fault)
+
+
 def option_of(argument_list):
     """RETURN: argparse.Namespace, the command line read.
     RAISES: SystemExit(2), it is not understood."""
@@ -55,15 +60,15 @@ def main(argv=None, stdout=None, stderr=None):
         return 2
     spec, fault_list = parse_spec(text_db[option.spec], option.spec, UNASKED)
     if spec is None:
-        for fault in fault_list: stdout.write("%s\n" % fault)
+        _written(fault_list, stdout)
         return 1
     if not option.file_list:
         stdout.write(spec.printed())
         return 0
-    for path in option.file_list:
-        fault_list = fault_list + spec.parse(text_db[path], path,
-                                             variant_set=set(option.variant))[1]
-    for fault in fault_list: stdout.write("%s\n" % fault)
+    fault_list = [fault for path in option.file_list
+                  for fault in spec.parse(text_db[path], path,
+                                          variant_set=set(option.variant))[1]]
+    _written(fault_list, stdout)
     if spec.check_tuple:
         stderr.write("note: not asked here, the program's own checks: %s\n"
                      % ", ".join("'%s'" % name for name in spec.check_tuple))

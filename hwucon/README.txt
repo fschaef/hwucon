@@ -1312,8 +1312,8 @@ program. A SPEC states it once, as HWUCON. It is THE ONE SOURCE (ruled
 it, and a person or an editor reads it.
 
     caps {
-        timeout_sec { kind: "number",  above: 0, doc: "wall clock, in seconds" }
-        memory_mb   { kind: "integer", above: 0 }
+        timeout_sec { kind: "number",  constraint: "> 0", doc: "wall clock, in seconds" }
+        memory_mb   { kind: "integer", constraint: "> 0" }
     }
 
 It is shaped as the text it describes: the name in the margin, sections in
@@ -1324,7 +1324,7 @@ braces. The example whole -- a spec, and a text with faults:
         caps  { use: [ "caps" ] }
         hosts {
             "<host>" {
-                port     { kind: "integer", range: [ 1, 65535 ] }
+                port     { kind: "integer", constraint: ">= 1, <= 65535" }
                 kind     { kind: "string", one_of: [ "ssh", "serial" ] }
                 provides { kind: [ "string" ], once: true }
                 caps     { use: [ "caps" ] }
@@ -1334,8 +1334,8 @@ braces. The example whole -- a spec, and a text with faults:
     }
     rule {
         caps {
-            timeout_sec { kind: "number",  above: 0, doc: "wall clock, in seconds" }
-            memory_mb   { kind: "integer", above: 0 }
+            timeout_sec { kind: "number",  constraint: "> 0", doc: "wall clock, in seconds" }
+            memory_mb   { kind: "integer", constraint: "> 0" }
         }
     }
 
@@ -1347,7 +1347,7 @@ braces. The example whole -- a spec, and a text with faults:
 It reads to
 
     rig.conf:1:1: VOCABULARY: states no 'title' => title: a string
-    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, 1 to 65535, not 70000
+    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, >= 1, <= 65535, not 70000
     rig.conf:2:32: TYPE: 'hosts.alpha.kind' is one of: "ssh", "serial", not "can"
     rig.conf:2:63: VOCABULARY: 'hosts.alpha.caps.timeout' is no key => timeout_sec, memory_mb
     rig.conf:4:1: VOCABULARY: 'login' is 'hosts' now => hosts { <name> { } }
@@ -1369,9 +1369,8 @@ H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
                      or             [ ... ] values admitted beside the kind:
                                     or: [ "any" ], or: [ null ]
                      one_of         [ ... ] the only values admitted
-                     range          [ 1, 255 ], [ 1, null ]: null, no bound
-                     above, below   the bound itself is out
-                     pattern        the whole string fits it
+                     constraint     of a number       H-101
+                     glob, regex    of a string       H-101
                      not_empty      more than blanks; for a list, an item
      of a list       length, once   so many items; none twice. The words
                                     above hold for each item, 'or' for the
@@ -1388,7 +1387,8 @@ H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
                      check          H-97
                      text, missing  the fault, in place of the usual one
                      doc            what it is for
-                     name_pattern   of a '<name>': the whole name fits it
+                     name_glob,     of a '<name>': as 'glob' and 'regex', for
+                     name_regex     the name itself
 
      In the texts of faults '<key>', '<value>', '<keys>' and the free names
      around ('<host>') are put in.
@@ -1447,6 +1447,30 @@ H-100 A TEXT THAT DOES NOT PARSE IS NOT HELD AGAINST THE SPEC: what is absent
      may be what the fault took away (H-49). One that parses gives every
      fault, in the order of the text, and what reads without one.
      shown by: spec 'records'
+
+H-101 WHAT A VALUE OF ITS KIND MUST FULFIL BESIDES (ruled 2027-01-02):
+
+     of a number     constraint     "> 0"   ">= 1, <= 65535"
+     of a string     glob           "*.c"
+                     regex          "[a-z]+[0-9]*"
+
+     A LIST IS 'OR', for all three: one of them is enough.
+
+         file { kind: "string",  glob: [ "*.c", "*.h" ] }
+         exit { kind: "integer", constraint: [ ">= 0, <= 2", ">= 64, <= 78" ] }
+
+     The language of 'constraint' is this, whole -- in one text all of it
+     holds, and '=' is no operator: 'one_of' names values.
+
+         constraint = comparison { "," comparison }
+         comparison = ( ">" | "<" | ">=" | "<=" ) number
+
+     A glob and a regular expression take the WHOLE string. '*' in a glob is
+     any characters, '?' one, '[abc]' one of them, '[!abc]' one that is none
+     of them; case counts on every system, '/' is a character like any other.
+     A constraint that is none, and one that no number fulfils ("> 5, < 3"),
+     is a fault of the spec.
+     shown by: spec 'values', 'faulty'
 
 FROM THE COMMAND LINE, for a program in any language:
 

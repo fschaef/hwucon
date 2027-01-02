@@ -43,6 +43,7 @@ from dataclasses import dataclass, field, make_dataclass
 from enum        import Enum, auto
 
 from .       import plain
+from .constraint import constraint_of, number_fits, regex_fault, text_fits
 from .parser import (Entry, ListNode, ObjectNode, ParseFault, Position,
                      ScalarNode, key_place, key_text, parse, path_written)
 
@@ -101,6 +102,8 @@ class _Value:
     word_db: dict                  # word -> plain value
     list_f:  bool                  # 'kind: [ ... ]'
     kind:    str                   # "string", "integer", ...
+    constraint_tuple: tuple = None # 'constraint', as 'constraint_of' gives it,
+                                   # one per item; None: none is stated
 
 
 @dataclass(slots=True)
@@ -121,10 +124,11 @@ class _Section:
 #  itself; the others belong to the place and stand there.
 _RULE_WORD_TUPLE  = ("short_for", "list_of_names", "said", "unknown", "check",
                      "text", "doc")
-_PLACE_WORD_TUPLE = ("required", "missing", "needs", "gone", "name_pattern")
+_PLACE_WORD_TUPLE = ("required", "missing", "needs", "gone", "name_glob",
+                     "name_regex")
 #  WHICH WORDS SAY SOMETHING OF A VALUE, and which of a section, alone.
-_VALUE_WORD_TUPLE = ("kind", "or", "one_of", "range", "above", "below",
-                     "pattern", "not_empty", "length", "once")
+_VALUE_WORD_TUPLE = ("kind", "or", "one_of", "constraint", "glob",
+                     "regex", "not_empty", "length", "once")
 _SECTION_WORD_TUPLE = ("use", "short_for", "list_of_names", "said", "unknown")
 _LIST_WORD_TUPLE    = ("length", "once")
 _NUMBER_KIND_TUPLE  = ("integer", "float", "number")
@@ -158,7 +162,7 @@ _KIND_TEXT_DB = {"string":  ("a string", "strings"),
                  "integer": ("an integer", "integers"),
                  "float":   ("a number", "numbers"),
                  "number":  ("a number", "numbers"),
-                 "boolean": ("true or false", "true or false each"),
+                 "boolean": ("true or false", "of true or false"),
                  "any":     ("a value", "values")}
 
 
@@ -175,21 +179,22 @@ def _shown(value):
     return str(value)
 
 
-def _bound_text(word_db):
-    """RETURN: list[str], the bounds that the words state, each in words."""
-    least, most = word_db.get("range", (None, None))
+def _constraint_text(word_db, prefix=""):
+    """RETURN: list[str], the constraints that the words state, each as it is
+    written: '>= 1, <= 9', 'glob "*.c" or "*.h"'; 'prefix' that of the words
+    that constrain a name, 'name_'."""
     result = []
-    if None not in (least, most): result.append("%s to %s" % (least, most))
-    elif least is not None:       result.append("at least %s" % least)
-    elif most is not None:        result.append("at most %s" % most)
-    for word in ("above", "below"):
-        if word in word_db: result.append("%s %s" % (word, word_db[word]))
+    if "constraint" in word_db and not prefix: result.append(" or ".join(word_db["constraint"]))
+    for word in ("glob", "regex"):
+        if prefix + word in word_db:
+            result.append("%s %s" % (word, " or ".join(
+                                 _shown(each) for each in word_db[prefix + word])))
     return result
 
 
 def _what(value):
-    """RETURN: str, what the _Value 'value' admits, whole: 'an integer, 1 to
-    65535', 'a list of 2 strings', 'one of: "ssh", "serial"'."""
+    """RETURN: str, what the _Value 'value' admits, whole: 'an integer, >= 1,
+    <= 65535', 'a list of 2 strings', 'one of: "ssh", "serial"'."""
     word_db    = value.word_db
     one, many  = _KIND_TEXT_DB[value.kind]
     one_of     = word_db.get("one_of")
@@ -198,15 +203,16 @@ def _what(value):
         one = "one of: %s" % ", ".join(_shown(v) for v in one_of)
     if value.list_f:
         number = word_db.get("length")
-        part_list.append("a list of %s%s" % ("" if number is None else
-                                             "%s " % number, many)
-                         if one_of is None else
-                         "a list%s, each %s" % ("" if number is None else
-                                                " of %s" % number, one))
+        if number is None:
+            part_list.append("%s%s or a list of them"
+                             % (one, "" if one_of is None else ","))
+        else:
+            part_list.append("a list of %s %s" % (number, many)
+                             if one_of is None else
+                             "a list of %s, each %s" % (number, one))
     else:
         part_list.append(one)
-    part_list += _bound_text(word_db)
-    if "pattern" in word_db:   part_list.append("of the form '%s'" % word_db["pattern"])
+    part_list += _constraint_text(word_db)
     if word_db.get("not_empty"): part_list.append("not empty")
     if word_db.get("once"):      part_list.append("each once")
     text = ", ".join(part_list)
@@ -233,18 +239,6 @@ def _among(value, admitted_tuple):
     return any(plain.same(value, each) for each in admitted_tuple)
 
 
-def _bounded_f(word_db, value):
-    """RETURN: bool, True where the number 'value' lies within every bound
-    that the words state; what is no number has none."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return True
-    least, most = word_db.get("range", (None, None))
-    return (least is None or value >= least) \
-       and (most  is None or value <= most) \
-       and ("above" not in word_db or value > word_db["above"]) \
-       and ("below" not in word_db or value < word_db["below"])
-
-
 def _item(value, item):
     """RETURN: object, the plain 'item' as the _Value 'value' takes it: one
     value, or one item of its list; _ABSENT, where it does not."""
@@ -252,10 +246,10 @@ def _item(value, item):
     item    = _of_kind(value.kind, item)
     if item is _ABSENT: return _ABSENT
     if "one_of" in word_db and not _among(item, word_db["one_of"]): return _ABSENT
-    if not _bounded_f(word_db, item): return _ABSENT
+    if value.constraint_tuple is not None \
+       and not number_fits(value.constraint_tuple, item): return _ABSENT
     if isinstance(item, str):
-        if "pattern" in word_db and not re.fullmatch(word_db["pattern"], item):
-            return _ABSENT
+        if not text_fits(word_db.get("glob"), word_db.get("regex"), item): return _ABSENT
         if word_db.get("not_empty") and not item.strip(): return _ABSENT
     return item
 
@@ -498,11 +492,13 @@ class _Walk:
     def _name_fits(self, member, entry, at):
         """RETURN: bool, True where the free name of 'entry' has the form that
         the spec asks for; False, a fault."""
-        pattern = member.word_db.get("name_pattern")
-        if pattern is None or re.fullmatch(pattern, entry.key): return True
+        word_db = member.word_db
+        if text_fits(word_db.get("name_glob"), word_db.get("name_regex"),
+                     entry.key): return True
         self._fault(E_SpecFault.VOCABULARY, entry.key_position,
-                    "%s: a name here is of the form '%s'"
-                    % (at.text(), pattern), at, entry)
+                    "%s: a name here fits %s"
+                    % (at.text(), ", ".join(_constraint_text(word_db, "name_"))),
+                    at, entry)
         return False
 
     def _unknown(self, section, entry, at, deeper, outer):
@@ -685,6 +681,9 @@ class _Reader:
         for word in self.own_tuple:
             if word in word_db:
                 self.own_db.setdefault(word, {})[place_text] = word_db[word]
+        if not _FREE_RE.match(entry.key):
+            self._misplaced(entry, ("name_glob", "name_regex"),
+                            "a name that the author chooses, '<name>'")
         if "kind" in word_db and outer:
             return self._value(entry, word_db, name_list)
         return self._section(entry, word_db, name_list, place_text, outer)
@@ -695,7 +694,8 @@ class _Reader:
         that holds 'node'; a list where the word takes several."""
         word_db = {inner.key: plain._plain(inner.node) for inner in node.entry_list
                    if not isinstance(inner.node, ObjectNode)}
-        for word in ("or", "one_of", "needs", "use"):
+        for word in ("or", "one_of", "needs", "use", "constraint", "glob", "regex",
+                     "name_glob", "name_regex"):
             if word in word_db and not isinstance(word_db[word], list):
                 word_db[word] = [word_db[word]]
         return word_db
@@ -722,12 +722,12 @@ class _Reader:
         if not list_f:
             self._misplaced(entry, _LIST_WORD_TUPLE, "a list, 'kind: [ ... ]'")
         if value.kind not in _NUMBER_KIND_TUPLE:
-            self._misplaced(entry, ("range", "above", "below"), "a number")
+            self._misplaced(entry, ("constraint",), "a number")
         if value.kind != "string":
-            self._misplaced(entry, ("pattern",), "a string")
+            self._misplaced(entry, ("glob", "regex"), "a string")
             if not list_f: self._misplaced(entry, ("not_empty",), "a string or a list")
-        self._compiled(entry, "pattern")
-        self._range_checked(entry, word_db)
+        self._compiled(entry, "regex", word_db)
+        self._constrained(entry, value)
         for each in word_db.get("one_of", ()):
             if _of_kind(value.kind, each) is _ABSENT:
                 self.fault(entry.node.get("one_of"), "'one_of' admits %s, and "
@@ -743,29 +743,30 @@ class _Reader:
                 self.fault(stated, "'%s' says something of %s" % (word, what),
                            E_SpecFault.VOCABULARY)
 
-    def _compiled(self, entry, word):
-        """RETURN: None. A fault, where the expression of 'word' is none."""
-        stated = entry.node.get(word)
-        if stated is None or isinstance(stated.node, ObjectNode): return
-        try: re.compile(stated.node.value)
-        except re.error as error:
-            self.fault(stated, "'%s' is no regular expression: %s" % (word, error))
+    def _compiled(self, entry, word, word_db):
+        """RETURN: None. A fault per regular expression of 'word' that is
+        none."""
+        for text in word_db.get(word, ()):
+            why = regex_fault(text)
+            if why is not None: self.fault(entry.node.get(word), why)
 
-    def _range_checked(self, entry, word_db):
-        """RETURN: None. A fault, where the two of 'range' are no bounds."""
-        if "range" not in word_db: return
-        bound_list = [b for b in word_db["range"] if b is not None]
-        if not bound_list or any(_of_kind("number", b) is _ABSENT for b in bound_list) \
-           or bound_list != sorted(bound_list):
-            self.fault(entry.node.get("range"), "'range' is the least and the "
-                       "greatest number, null where there is no bound")
+    def _constrained(self, entry, value):
+        """RETURN: None. The _Value 'value' has its constraints, read; a fault
+        per text that is none."""
+        if "constraint" not in value.word_db: return
+        found = []
+        for text in value.word_db["constraint"]:
+            constraint, why = constraint_of(text)
+            if why is None: found.append(constraint)
+            else:           self.fault(entry.node.get("constraint"), why)
+        value.constraint_tuple = tuple(found)
 
     def _section(self, entry, word_db, name_list, place_text, outer):
         """RETURN: _Section, the one 'entry' describes."""
         section = _Section(place_text, word_db, {}, None)
         self._misplaced(entry, _VALUE_WORD_TUPLE, "a value, and no 'kind' stands "
                         "beside it")
-        self._compiled(entry, "name_pattern")
+        self._compiled(entry, "name_regex", word_db)
         if outer in ("", "rule"):
             self._misplaced(entry, _PLACE_WORD_TUPLE, "one place => state it "
                             "where the name stands")
@@ -937,8 +938,7 @@ def _printed_line(name, member, depth):
     elif word_db.get("list_of_names"): part_list.append("or a list of the names")
     if word_db.get("required"): part_list.append("REQUIRED")
     if "needs" in word_db: part_list.append("needs %s" % ", ".join(word_db["needs"]))
-    if "name_pattern" in word_db:
-        part_list.append("a name of the form '%s'" % word_db["name_pattern"])
+    part_list += ["the name: %s" % each for each in _constraint_text(word_db, "name_")]
     if "check" in word_db: part_list.append("check '%s'" % word_db["check"])
     text = ", ".join(part_list)
     if "doc" in word_db: text += " -- %s" % word_db["doc"]

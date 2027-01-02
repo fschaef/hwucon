@@ -3,7 +3,7 @@
         deploy { short_for: "flash"
                  flash { kind: "string" }, retries { kind: "integer" } }
         choices { list_of_names: true
-                  "<choice>" { name_pattern: "[a-z]+", depth { kind: "integer" } } }
+                  "<choice>" { name_regex: "[a-z]+", depth { kind: "integer" } } }
         limit-of { "<name>" { kind: "number" } }
     }
 --- text
@@ -20,7 +20,7 @@
   => Document(deploy=None, choices={'a': Choice(depth=None), 'b': Choice(depth=None)}, limit_of=None)
 --- text
     choices { a { depth: 1 }, B { } }
-  => text:1:27: VOCABULARY: 'choices.B': a name here is of the form '[a-z]+'
+  => text:1:27: VOCABULARY: 'choices.B': a name here fits regex "[a-z]+"
 --- text
     choices: [ "a", "a", 3 ]
   => text:1:17: TYPE: 'choices': "a" stands twice

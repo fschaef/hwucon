@@ -31,8 +31,8 @@ A **spec** states it once, in HWUCON, shaped as the text it describes:
     spec {
         title { kind: "string", required: true }
         caps {
-            timeout_sec { kind: "number",  above: 0 }
-            memory_mb   { kind: "integer", above: 0 }
+            timeout_sec { kind: "number",  constraint: "> 0" }
+            memory_mb   { kind: "integer", constraint: "> 0" }
         }
     }
 
@@ -47,7 +47,7 @@ From the command line, for a program in any language:
 
     hwucon.check rig.spec.hwucon rig.conf
 
-    rig.conf:3:18: TYPE: 'caps.timeout_sec' is a number, above 0, not 0
+    rig.conf:3:18: TYPE: 'caps.timeout_sec' is a number, > 0, not 0
 
 Every word of a spec: `hwucon/README.txt`, section 19.
 

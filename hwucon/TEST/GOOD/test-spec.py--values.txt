@@ -8,9 +8,28 @@
 --- x { kind: "string", not_empty: true }
     "a"                => 'a'
     " "                'x' is a string, not empty, not " "
---- x { kind: "string", pattern: "[a-z]+" }
+--- x { kind: "string", regex: "[a-z]+" }
     "abc"              => 'abc'
-    "abc1"             'x' is a string, of the form '[a-z]+', not "abc1"
+    "abc1"             'x' is a string, regex "[a-z]+", not "abc1"
+--- x { kind: "string", regex: [ "[a-z]+", "[0-9]+" ] }
+    "abc"              => 'abc'
+    "12"               => '12'
+    "a1"               'x' is a string, regex "[a-z]+" or "[0-9]+", not "a1"
+--- x { kind: "string", glob: "*.c" }
+    "a.c"              => 'a.c'
+    "src/a.c"          => 'src/a.c'
+    "a.C"              'x' is a string, glob "*.c", not "a.C"
+    "a.cc"             'x' is a string, glob "*.c", not "a.cc"
+--- x { kind: "string", glob: [ "*.c", "test-?.[ch]" ] }
+    "x.c"              => 'x.c'
+    "test-1.h"         => 'test-1.h'
+    "test-12.h"        'x' is a string, glob "*.c" or "test-?.[ch]", not "test-12.h"
+--- x { kind: "string", glob: "t*", regex: ".*[0-9]" }
+    "t1"               => 't1'
+    "t"                'x' is a string, glob "t*", regex ".*[0-9]", not "t"
+    "1"                'x' is a string, glob "t*", regex ".*[0-9]", not "1"
+--- x { kind: [ "string" ], glob: "*.c" }
+    [ "a.c", "b.h" ]   'x' is a string or a list of them, glob "*.c", not "b.h"
 --- x { kind: "string", one_of: [ "a", "b" ] }
     "b"                => 'b'
     "c"                'x' is one of: "a", "b", not "c"
@@ -19,33 +38,37 @@
     5.0                'x' is an integer, not 5.0
     true               'x' is an integer, not true
     "5"                'x' is an integer, not "5"
---- x { kind: "integer", range: [ 1, 9 ] }
+--- x { kind: "integer", constraint: ">= 1, <= 9" }
     1                  => 1
     9                  => 9
-    0                  'x' is an integer, 1 to 9, not 0
-    10                 'x' is an integer, 1 to 9, not 10
---- x { kind: "integer", range: [ 1, null ] }
+    0                  'x' is an integer, >= 1, <= 9, not 0
+    10                 'x' is an integer, >= 1, <= 9, not 10
+--- x { kind: "integer", constraint: ">= 1" }
     1                  => 1
-    0                  'x' is an integer, at least 1, not 0
---- x { kind: "integer", range: [ null, 9 ] }
+    0                  'x' is an integer, >= 1, not 0
+--- x { kind: "integer", constraint: "<= 9" }
     -5                 => -5
-    10                 'x' is an integer, at most 9, not 10
---- x { kind: "integer", range: [ 0, 255 ], or: [ "any" ] }
+    10                 'x' is an integer, <= 9, not 10
+--- x { kind: "integer", constraint: ">= 0, <= 255", or: [ "any" ] }
     7                  => 7
     "any"              => 'any'
-    "all"              'x' is an integer, 0 to 255, or "any", not "all"
+    "all"              'x' is an integer, >= 0, <= 255, or "any", not "all"
 --- x { kind: "float" }
     5                  => 5.0
     5.5                => 5.5
     false              'x' is a number, not false
---- x { kind: "number", above: 0, below: 1 }
+--- x { kind: "integer", constraint: [ "< 0", ">= 0x10" ] }
+    -1                 => -1
+    0                  'x' is an integer, < 0 or >= 0x10, not 0
+    16                 => 16
+--- x { kind: "number", constraint: "> 0, < 1" }
     0.5                => 0.5
-    0                  'x' is a number, above 0, below 1, not 0
-    1                  'x' is a number, above 0, below 1, not 1
---- x { kind: "number", above: 0, or: [ null ] }
+    0                  'x' is a number, > 0, < 1, not 0
+    1                  'x' is a number, > 0, < 1, not 1
+--- x { kind: "number", constraint: "> 0", or: [ null ] }
     null               => None
     3                  => 3
-    -3                 'x' is a number, above 0, or null, not -3
+    -3                 'x' is a number, > 0, or null, not -3
 --- x { kind: "boolean" }
     true               => True
     1                  'x' is true or false, not 1
@@ -57,23 +80,23 @@
     [ "a", "b" ]       => ('a', 'b')
     "a"                => ('a',)
     [ ]                => ()
-    [ "a", 5 ]         'x' is a list of strings, not 5
-    null               'x' is a list of strings, not null
+    [ "a", 5 ]         'x' is a string or a list of them, not 5
+    null               'x' is a string or a list of them, not null
 --- x { kind: [ "string" ], not_empty: true }
-    [ ]                'x' is a list of strings, not empty, not [ ]
-    [ "a", "" ]        'x' is a list of strings, not empty, not ""
+    [ ]                'x' is a string or a list of them, not empty, not [ ]
+    [ "a", "" ]        'x' is a string or a list of them, not empty, not ""
 --- x { kind: [ "string" ], once: true }
-    [ "a", "b", "a" ]  'x' is a list of strings, each once; "a" stands twice
+    [ "a", "b", "a" ]  'x' is a string or a list of them, each once; "a" stands twice
 --- x { kind: [ "string" ], length: 2, or: [ false, [ ] ] }
     [ "<<", ">>" ]     => ('<<', '>>')
     [ "<<" ]           'x' is a list of 2 strings, or false or [ ], not of 1
     false              => False
     [ ]                => ()
     true               'x' is a list of 2 strings, or false or [ ], not true
---- x { kind: [ "integer" ], range: [ 1, 9 ] }
-    [ 1, 10 ]          'x' is a list of integers, 1 to 9, not 10
+--- x { kind: [ "integer" ], constraint: ">= 1, <= 9" }
+    [ 1, 10 ]          'x' is an integer or a list of them, >= 1, <= 9, not 10
 --- x { kind: [ "string" ], one_of: [ "a", "b" ] }
-    [ "b", "c" ]       'x' is a list, each one of: "a", "b", not "c"
+    [ "b", "c" ]       'x' is one of: "a", "b", or a list of them, not "c"
 --- x { kind: "integer", text: "'<key>' is a port, no <value>" }
     5                  => 5
     "x"                'x' is a port, no "x"

@@ -16,7 +16,7 @@
   => no spec
 --- text
     spec { a { kind: "string", requird: true } }
-  => spec:1:28: VOCABULARY: 'requird' is no word of a spec => kind, or, one_of, range, above, below, pattern, not_empty, length, once, use, short_for, list_of_names, name_pattern, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: requird { ... }
+  => spec:1:28: VOCABULARY: 'requird' is no word of a spec => kind, or, one_of, constraint, glob, regex, not_empty, length, once, use, short_for, list_of_names, name_glob, name_regex, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: requird { ... }
   => no spec
 --- text
     spec { a { kind: "string", required: "yes" } }
@@ -24,43 +24,76 @@
   => no spec
 --- text
     spec { a: "string" }
-  => spec:1:8: VOCABULARY: 'a' is no word of a spec => kind, or, one_of, range, above, below, pattern, not_empty, length, once, use, short_for, list_of_names, name_pattern, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: a { ... }
+  => spec:1:8: VOCABULARY: 'a' is no word of a spec => kind, or, one_of, constraint, glob, regex, not_empty, length, once, use, short_for, list_of_names, name_glob, name_regex, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: a { ... }
   => no spec
 --- text
     spec { a { kind: "string", b { kind: "string" } } }
   => spec:1:28: VOCABULARY: 'b' stands in a value, 'a' states 'kind' => a section has names, a value has 'kind'
   => no spec
 --- text
-    spec { a { kind: "string", range: [ 1, 2 ] } }
-  => spec:1:28: VOCABULARY: 'range' says something of a number
+    spec { a { kind: "string", constraint: "> 1" } }
+  => spec:1:28: VOCABULARY: 'constraint' says something of a number
   => no spec
 --- text
-    spec { a { kind: "integer", pattern: "x" } }
-  => spec:1:29: VOCABULARY: 'pattern' says something of a string
+    spec { a { kind: "integer", glob: "x", regex: "x" } }
+  => spec:1:29: VOCABULARY: 'glob' says something of a string
+  => spec:1:40: VOCABULARY: 'regex' says something of a string
   => no spec
 --- text
     spec { a { kind: "integer", once: true } }
   => spec:1:29: VOCABULARY: 'once' says something of a list, 'kind: [ ... ]'
   => no spec
 --- text
-    spec { a { range: [ 1, 2 ] } }
-  => spec:1:12: VOCABULARY: 'range' says something of a value, and no 'kind' stands beside it
+    spec { a { constraint: "> 1" } }
+  => spec:1:12: VOCABULARY: 'constraint' says something of a value, and no 'kind' stands beside it
   => no spec
 --- text
-    spec { a { kind: "integer", range: [ 2, 1 ] } }
-  => spec:1:29: TYPE: 'range' is the least and the greatest number, null where there is no bound
+    spec { a { kind: "integer", constraint: "> 5, < 3" } }
+  => spec:1:29: TYPE: no number fulfils '> 5, < 3'
   => no spec
 --- text
-    spec { a { kind: "integer", range: [ "a", 2 ] } }
-  => spec:1:29: TYPE: 'range' is the least and the greatest number, null where there is no bound
+    spec { a { kind: "integer", constraint: "> 5, <= 5" } }
+  => spec:1:29: TYPE: no number fulfils '> 5, <= 5'
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: [ "> 5", "5" ] } }
+  => spec:1:29: TYPE: '5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: "= 5" } }
+  => spec:1:29: TYPE: '= 5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: "=> 5" } }
+  => spec:1:29: TYPE: '=> 5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: "> 5," } }
+  => spec:1:29: TYPE: '' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: "> x" } }
+  => spec:1:29: TYPE: '> x' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: "" } }
+  => spec:1:41: TYPE: 'spec.a.constraint' is a string or a list of them, not empty, not ""
+  => no spec
+--- text
+    spec { a { kind: "integer", constraint: 5 } }
+  => spec:1:41: TYPE: 'spec.a.constraint' is a string or a list of them, not empty, not 5
   => no spec
 --- text
     spec { a { kind: "integer", one_of: [ "x" ] } }
   => spec:1:29: TYPE: 'one_of' admits "x", and 'kind' does not
   => no spec
 --- text
-    spec { a { kind: "string", pattern: "(" } }
-  => spec:1:28: TYPE: 'pattern' is no regular expression: missing ), unterminated subpattern at position 0
+    spec { a { kind: "string", regex: [ "a", "(" ] } }
+  => spec:1:28: TYPE: '(' is no regular expression: missing ), unterminated subpattern at position 0
+  => no spec
+--- text
+    spec { a { kind: "string", name_glob: "a*" } }
+  => spec:1:28: VOCABULARY: 'name_glob' says something of a name that the author chooses, '<name>'
   => no spec
 --- text
     spec { a { use: [ "nope" ] } }

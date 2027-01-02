@@ -28,19 +28,19 @@ rule {
                         text: "<value> is no kind => string, integer, float, number, boolean, any; in '[ ]' a list of them" }
         or            { kind: [ "any" ],    not_empty: true, doc: "values admitted beside the kind" }
         one_of        { kind: [ "any" ],    not_empty: true, doc: "the only values admitted" }
-        range         { kind: [ "any" ],    length: 2,       doc: "the least and the greatest; null: no bound" }
-        above         { kind: "number",                      doc: "greater than this" }
-        below         { kind: "number",                      doc: "less than this" }
-        pattern       { kind: "string",                      doc: "a regular expression the whole string fits" }
+        constraint    { kind: [ "string" ], not_empty: true, doc: "of a number: '>= 1, <= 9', all of it holds; of a list, one" }
+        glob          { kind: [ "string" ], not_empty: true, doc: "of a string: '*.c'; of a list, one fits" }
+        regex         { kind: [ "string" ], not_empty: true, doc: "of a string: the whole fits; of a list, one fits" }
         not_empty     { kind: "boolean",                     doc: "a string holds more than blanks, a list an item" }
-        length        { kind: "integer", range: [ 1, null ], doc: "how many items the list has" }
+        length        { kind: "integer", constraint: ">= 1",  doc: "how many items the list has" }
         once          { kind: "boolean",                     doc: "no item stands twice" }
 
         #  WHAT A SECTION IS
         use           { kind: [ "string" ], not_empty: true, once: true, doc: "the rules whose names stand here too" }
         short_for     { kind: "string",                      doc: "the name that a value alone, without '{ }', is the value of" }
         list_of_names { kind: "boolean",                     doc: "a list of names reads as one empty section each" }
-        name_pattern  { kind: "string",                      doc: "of a '<name>': a regular expression the whole name fits" }
+        name_glob     { kind: [ "string" ], not_empty: true, doc: "of a '<name>': as 'glob', for the name" }
+        name_regex    { kind: [ "string" ], not_empty: true, doc: "of a '<name>': as 'regex', for the name" }
         said          { kind: "string",                      doc: "how faults name this section: host '<host>'" }
         unknown       { kind: "string",                      doc: "the fault of an unknown name in it, in place of the usual one" }
 
