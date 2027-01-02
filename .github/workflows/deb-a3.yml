@@ -1,0 +1,16 @@
+name: deb-a3
+on: { push: { branches: [deb-a3] } }
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - env: { TOKEN: "${{ github.token }}" }
+        run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
+      - run: |
+          pip download -q --no-deps --pre hwucon==0.1.0a3 -d "$RUNNER_TEMP/dist"
+          sha256sum "$RUNNER_TEMP"/dist/*
+          python3 adm/deb.py "$RUNNER_TEMP"/dist/hwucon-*.whl "$RUNNER_TEMP/debian"
+          sha256sum "$RUNNER_TEMP"/debian/*
+          sh adm/trial-deb.sh "$RUNNER_TEMP/debian"
+      - uses: actions/upload-artifact@v4
+        with: { name: debian, path: "${{ runner.temp }}/debian/" }
