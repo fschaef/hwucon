@@ -40,6 +40,7 @@ Architecture: all
 Maintainer: %(maintainer)s
 Installed-Size: %(size)i
 Depends: python3 (>= 3.11)
+Suggests: python3-pint
 Section: python
 Priority: optional
 Homepage: https://github.com/fschaef/hwucon

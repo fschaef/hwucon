@@ -17,7 +17,8 @@ PURPOSE: WHAT HWUCON OFFERS A PROGRAM. The names below are the contract;
     givens      givens, symbol_table
     a value     as_unsigned64
     a spec      parse_spec -- what a text may hold, said in a text (README
-                section 19); Spec, SpecFault, place_of, UNASKED
+                section 19); Spec, SpecFault, place_of, UNASKED; Quantity,
+                the number that a 'quantity(km/s)' gives
 ______________________________________________________________________________
 """
 from .parser import (parse,
@@ -26,10 +27,11 @@ from .parser import (parse,
                      givens, symbol_table,
                      as_unsigned64)
 from .spec   import parse_spec, Spec, SpecFault, place_of, UNASKED
+from .units  import Quantity
 
 __all__ = ["parse",
            "ObjectNode", "Entry", "ScalarNode", "ListNode", "Position",
            "key_text", "key_place", "path_written",
            "givens", "symbol_table",
            "as_unsigned64",
-           "parse_spec", "Spec", "SpecFault", "place_of", "UNASKED"]
+           "parse_spec", "Spec", "SpecFault", "place_of", "UNASKED", "Quantity"]

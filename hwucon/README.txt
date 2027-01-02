@@ -1372,13 +1372,14 @@ H-94 THE KIND:
          kind        = alternative { "|" alternative }
          alternative = name | "[" name "]" | value
          name        = "string" | "integer" | "float" | "number" | "boolean"
-                     | "any" | <a rule>
+                     | "any" | "quantity(" unit ")" | <a rule>
          value       = "'" characters "'" | <a number> | "null" | "true" | "false"
 
      integer      12, 0x10; not 12.0
      float        a number, made a float: 3 is 3.0
      number       an integer or a float, as it stands
      any          whatever stands there, unseen: a free region
+     quantity(km/s)       a number with its unit, in a string: "3e8 m/s"   H-102
      [Port]       a list, each item a Port; one Port alone is none
      [Port] | Port        one or the other, and the program gets what stands
                   there, a tuple or a Port. The first alternative that fits
@@ -1408,7 +1409,7 @@ H-95 THE LAW IS A SMALL LANGUAGE OF YES AND NO (ruled 2027-01-02):
          sign     = [ "+" | "-" ] power
          power    = member [ "**" sign ]
          member   = atom { "." name | "[" law "]" | "." method "(" [ list ] ")" }
-         atom     = number | string | "this" | "key" | constant
+         atom     = number [ unit ] | string | "this" | "key" | constant
                   | function "(" [ list ] ")" | "(" law ")"
                   | "(" list "," ")" | "[" list "]"
          list     = law { "," law }
@@ -1527,6 +1528,42 @@ H-101 A SPEC IS HELD AGAINST A SPEC: 'hwucon/spec.hwucon' says what a spec may
      hold, and holds to itself. A spec with a fault checks nothing.
      shown by: spec 'itself', 'faulty', 'mutated'
 
+H-102 A QUANTITY IS A NUMBER WITH ITS UNIT (2027-01-02):
+
+         speed: "quantity(km/s): this > 1e-3 c"
+
+     THE TEXT STATES A STRING, "3e8 m/s" or "400km/s", in any unit of that
+     dimension. THE PROGRAM GETS A NUMBER, in the unit that the spec names:
+     300000.0. It is a float, and knows its 'unit' and what was 'stated'.
+
+     quantity(<unit>)     km/s, ms, MB, degC, kg*m/s**2, percent
+     quantity(<type>)     of any unit of that kind, in this one:
+                            time s, length m, speed m/s, mass kg, force N,
+                            energy J, power W, frequency Hz, voltage V,
+                            current A, temperature K, data byte, angle radian,
+                            and more: 'UNIT_TYPE_DB' in 'units.py'
+
+     IN A LAW a number may have a unit too, 'this <= 300 us', and 'this' has
+     its own; they compare and calculate as physics does:
+
+         <this>: "section: this.speed * this.time < 5 km"
+
+     A NUMBER WITHOUT A UNIT MEETS NO QUANTITY: 'this > 0' is a fault of the
+     spec => 'this > 0 s'. So is every law whose units cannot go together,
+     'this < 5 kg' of a time: it is found as the spec is read. 2 * this is a
+     quantity, this / 1 s a number. Of the functions these take quantities:
+     abs round sqrt min max sorted sum len all any unique. One of the program
+     is given the number, in the unit that it has there.
+
+     '%' is a unit in a text, in a law it calculates => 'percent'. kb, Mb, Gb
+     are bits, kB, MB, GB bytes. A temperature and a difference of two are
+     two things: degC, delta_degC.
+
+     THE UNITS ARE READ BY 'pint', which hwucon does not bring along:
+     'pip install "hwucon[units]"'. It is asked for when a spec names a unit;
+     without it, such a spec has a fault that says so.
+     shown by: spec 'units', 'faulty'
+
 FROM THE COMMAND LINE, for a program in any language:
 
     hwucon.check rig.spec.hwucon                 the spec, a line per name
@@ -1534,4 +1571,4 @@ FROM THE COMMAND LINE, for a program in any language:
      shown by: spec-command 'check'
 
 The validator is the reference's alone (Python). A spec is HWUCON: each of
-the other implementations reads it. UNITS are not here yet ('speed > 3 km/s').
+the other implementations reads it.

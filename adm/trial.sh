@@ -10,7 +10,8 @@
 #
 #              'import hwucon' reads a text; 'hwucon.to.json' converts a
 #              file; no hwut stands in the environment
-#              'hwucon.check' holds the file against a spec of one line
+#              'hwucon.check' holds the file against a spec of one line, and
+#              says of a spec with units what it needs for them
 #              'hwucon.libs c <dir>' writes the C port, and a program of ten
 #              lines is compiled with it and reads the same file
 #
@@ -46,6 +47,11 @@ PY
 printf 'spec { name: "string!", port: "integer: 8 <= this <= 9", last: "[integer]" }\n' > rig.spec.hwucon
 [ "$(empty/bin/hwucon.check rig.spec.hwucon rig.conf)" = "rig.conf:2:7: TYPE: 'port' is an integer: 8 <= this <= 9, not 7" ] \
     || failed "'hwucon.check' did not hold the file against a spec"
+
+#  A UNIT NEEDS 'pint', which the package does not bring: said, not raised.
+printf 'spec { t: "quantity(s)" }\n' > unit.spec.hwucon
+empty/bin/hwucon.check unit.spec.hwucon | grep -q 'pip install "hwucon\[units\]"$' \
+    || failed "a spec that names a unit did not say that 'pint' is missing"
 
 empty/bin/hwucon.libs c "$WORK/port" > libs.txt || failed "'hwucon.libs c' refused"
 grep -q '^AND IS BUILT WITH:' libs.txt          || failed "'hwucon.libs c' did not say how to build"

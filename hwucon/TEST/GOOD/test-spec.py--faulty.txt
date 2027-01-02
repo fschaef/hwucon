@@ -16,25 +16,25 @@
   => spec:1:11: TYPE: 'spec.a' is a Description or a Section, not a list of 1
 --- text
     spec { a: "strng" }
-  => spec:1:11: TYPE: 'strng' is no kind => string, integer, float, number, boolean, any
+  => spec:1:11: TYPE: 'strng' is no kind => string, integer, float, number, boolean, any, quantity(<unit>)
 --- text
     spec { a: "string, integer" }
-  => spec:1:11: TYPE: 'spec.a': 'string, integer' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': 'string, integer' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "" }
-  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "[string" }
-  => spec:1:11: TYPE: 'spec.a': '[string' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': '[string' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "[[string]]" }
-  => spec:1:11: TYPE: 'spec.a': '[[string]]' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': '[[string]]' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "string |" }
-  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "string!!" }
-  => spec:1:11: TYPE: 'spec.a': 'string!' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+  => spec:1:11: TYPE: 'spec.a': 'string!' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
 --- text
     spec { a: "string --" }
   => spec:1:11: TYPE: 'spec.a': behind '--' stands a text
@@ -91,7 +91,7 @@
   => spec:1:20: VOCABULARY: a section with names of its own is a 'section', or takes those of rules => "section", "Caps & Login"
 --- text
     spec { a { <this>: "Nope", low: "number" } }
-  => spec:1:20: TYPE: 'Nope' is no kind => string, integer, float, number, boolean, any
+  => spec:1:20: TYPE: 'Nope' is no kind => string, integer, float, number, boolean, any, quantity(<unit>)
 --- text
     spec { a { <this>: "section | string", low: "number" } }
   => spec:1:20: TYPE: 'spec.a.<this>': 'section' stands alone: names in '{ }' are its own
@@ -144,7 +144,7 @@
 --- text
     spec { a: "A | b" }
     rule { A { x: "string" } }
-  => spec:1:11: TYPE: 'b' is no kind => string, integer, float, number, boolean, any, A
+  => spec:1:11: TYPE: 'b' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), A
 --- text
     spec { a: }
   => spec:1:10: SYNTAX: a value is missing after ':'; nothing is written 'null'

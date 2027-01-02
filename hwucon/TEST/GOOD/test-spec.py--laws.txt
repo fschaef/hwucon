@@ -113,7 +113,6 @@
     '5' is neither true nor false
     ''a'' is neither true nor false
     '-this' is neither true nor false
-    'this < 5 km' is no law
     'this = 5' is no law
     '__import__('os')' calls the program: ('__import__',)
     'this.__class__ == 1': '.__class__' is no member

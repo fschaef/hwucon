@@ -17,6 +17,9 @@
     file     image.spec.hwucon
     python   >>> import os                                              holds
     python   >>> class Caps:                                            holds
+    file     wait.spec.hwucon
+    python   >>> with open("wait.spec.hwucon", "rb") as stream:         holds
+    console  $ printf 'timeout: "5 kg"\nspeed: 7\n' > my.conf           holds
     console  $ printf 'image: "boot.bin"\n' > my.conf                   holds
     console  $ hwucon.check net.spec.hwucon                             holds
     file     wrong.spec.hwucon
@@ -32,6 +35,7 @@
     spec  a: "string: this[0].isupper()"
     spec  a: "[string]: len(this) == 2 and unique(this)"
     spec  a: "integer | 'any': 0 <= this <= 255"
+    spec  a: "quantity(s): this > 0 s"
     spec  a: "number | null"
     spec  a: "string | Server"
     spec  a: "gone -- write 'user'"

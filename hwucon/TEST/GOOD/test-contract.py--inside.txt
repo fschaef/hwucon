@@ -1,4 +1,4 @@
-## modules of 'hwucon': 11
+## modules of 'hwucon': 12
     __init__.py    nothing
     check.py       nothing
     cli.py         nothing
@@ -10,5 +10,6 @@
     plain.py       nothing
     spec.py        nothing
     to.py          nothing
-## the package takes nothing from outside itself: True
+    units.py       nothing; pint, where a spec names a unit
+## the package needs nothing from outside itself: True
 <hwut-end>

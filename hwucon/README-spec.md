@@ -183,6 +183,7 @@ spec {
 | begins with a capital | `"string: this[0].isupper()"` |
 | two items, none twice | `"[string]: len(this) == 2 and unique(this)"` |
 | a number, or a special word | `"integer \| 'any': 0 <= this <= 255"` |
+| a time, and not zero | `"quantity(s): this > 0 s"` |
 | a number, or nothing at all | `"number \| null"` |
 | a text, or a section | `"string \| Server"` |
 | the name is gone | `"gone -- write 'user'"` |
@@ -285,6 +286,39 @@ derived from it:
 >>> rig.caps.middle()
 5.0
 ```
+
+## Units
+
+Is a timeout in seconds or in milliseconds? Let the file say it. `quantity(s)`
+takes a number with its unit, and your program gets the number in seconds:
+
+```hwucon file=wait.spec.hwucon
+spec {
+    timeout: "quantity(s): 1 ms <= this <= 1 hour"
+    speed:   "quantity(km/s): this < 1 c"
+}
+```
+
+```python
+>>> with open("wait.spec.hwucon", "rb") as stream:
+...     spec, faults = hwucon.parse_spec(stream, "wait.spec.hwucon")
+>>> wait, faults = spec.parse('timeout: "5 min", speed: "800 m/s"', "my.conf")
+>>> wait.timeout, wait.speed
+(300.0, 0.8)
+```
+
+Any unit of the same kind will do. One of another kind, or none at all, is a fault:
+
+```console
+$ printf 'timeout: "5 kg"\nspeed: 7\n' > my.conf
+$ hwucon.check wait.spec.hwucon my.conf
+my.conf:1:10: TYPE: 'timeout' is a quantity such as "1 s": 1 ms <= this <= 1 hour, not "5 kg"
+my.conf:2:8: TYPE: 'speed' is a quantity such as "1 km/s": this < 1 c, not 7
+```
+
+In a law, write the unit too: `this > 0 s`, never `this > 0`.
+
+Units need one package more: `pip install "hwucon[units]"`.
 
 ## In another language
 

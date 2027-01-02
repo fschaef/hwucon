@@ -1,5 +1,5 @@
 $ hwucon.check faulty.spec.hwucon good.conf
-    faulty.spec.hwucon:1:15: TYPE: 'text' is no kind => string, integer, float, number, boolean, any
+    faulty.spec.hwucon:1:15: TYPE: 'text' is no kind => string, integer, float, number, boolean, any, quantity(<unit>)
     [exit 1]
 $ hwucon.check rig.spec.hwucon nowhere.conf
     stderr: error: nowhere.conf: the file cannot be read

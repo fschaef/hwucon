@@ -18,7 +18,8 @@ PURPOSE: THE NAMES OF 'hwucon/__init__.py' ARE THE CONTRACT. HWUCON is on
 CHOICES: names    every name of the contract and what it is -- a function
                   with its arguments, a class, or a value to hand in.
          inside   HWUCON's own modules take nothing from outside HWUCON but
-                  the standard library: the package can be lifted out.
+                  the standard library: the package can be lifted out. One
+                  asks for 'pint' where a spec names a unit.
          ports    what the parser of each port names of hwut's test-writing
                   support beside it. A port that names nothing leaves with
                   its parser's files alone; what another names is what must
@@ -83,6 +84,10 @@ def foreign_import_list(path):
     return sorted(result)
 
 
+#  WHAT A MODULE MAY ASK FOR AND THE PACKAGE WORKS WITHOUT ("hwucon[units]").
+OPTIONAL_DB = {"units.py": ["pint"]}
+
+
 def test_inside():
     """RETURN: None. For each module of the package, what it imports from
     outside the standard library and outside HWUCON."""
@@ -92,9 +97,11 @@ def test_inside():
     clean_f = True
     for name in name_list:
         foreign_list = foreign_import_list(os.path.join(PACKAGE, name))
-        clean_f = clean_f and not foreign_list
-        print("    %-14s %s" % (name, ", ".join(foreign_list) or "nothing"))
-    print("## the package takes nothing from outside itself: %s" % clean_f)
+        optional_f   = foreign_list == OPTIONAL_DB.get(name)
+        clean_f      = clean_f and (optional_f or not foreign_list)
+        print("    %-14s %s" % (name, "nothing; %s, where a spec names a unit" % foreign_list[0]
+                                if optional_f else ", ".join(foreign_list) or "nothing"))
+    print("## the package needs nothing from outside itself: %s" % clean_f)
 
 
 PORTS = os.path.join(_cur, "libs")

@@ -7,6 +7,7 @@ PURPOSE: THE LAWS OF A SPEC (README section 19, H-95): what a value must
              1 < this <= 23 and this % 2 == 0
              regex(this, 'otto|fritz')
              this.low <= this.high
+             this > 1 c                       with its unit ('units.py')
 
     law, why      = law_of(text)
     answer, why   = law.asked(value, key, function_db)
@@ -21,7 +22,7 @@ expects: 'False and UNSTATED' is False, 'True and UNSTATED' is UNSTATED.
 
 The words are those of hwut's constraints ('README-constraint_namespace.txt'
 there), with 'regex', 'unique', 'stated', 'isupper', 'islower' and the members
-of a section beside them, and without units.
+of a section beside them.
 ______________________________________________________________________________
 """
 import ast
@@ -30,6 +31,8 @@ import operator
 import re
 import warnings
 from fnmatch import fnmatchcase
+
+from . import units
 
 
 class _Unstated:
@@ -69,6 +72,12 @@ def _unique(item_list):
     return all(item not in item_list[:i] for i, item in enumerate(item_list))
 
 
+def _sum(item_list):
+    """RETURN: number, the sum of the list; of an empty one a zero that goes
+    with every unit."""
+    return sum(item_list) if item_list else units.Nothing()
+
+
 def _factorial(n):
     """RETURN: int, n!; raises ValueError beyond FACTORIAL_MAX."""
     if n > FACTORIAL_MAX: raise ValueError("factorial takes at most %i" % FACTORIAL_MAX)
@@ -81,9 +90,11 @@ FUNCTION_DB = dict(
         "tanh", "exp", "log", "log2", "log10", "sqrt", "pow", "floor", "ceil",
         "trunc", "fabs", "fmod", "copysign", "degrees", "radians", "hypot",
         "gcd", "isfinite", "isinf", "isnan", "isclose")},
-    factorial=_factorial, len=len, abs=abs, min=min, max=max, sum=sum, int=int,
+    factorial=_factorial, len=len, abs=abs, min=min, max=max, sum=_sum, int=int,
     float=float, str=str, bool=bool, round=round, ord=ord, chr=chr, all=all,
-    any=any, sorted=sorted, glob=_glob, regex=_regex, unique=_unique)
+    any=any, sorted=sorted, glob=_glob, regex=_regex, unique=_unique, quantity=units.literal)
+UNIT_BLIND_SET = frozenset(("len", "all", "any", "unique"))  # of a list, whatever
+                                                             # its items are
 STATED = "stated"        # answered here: it alone may be asked of UNSTATED
 
 _BINARY_DB  = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -122,6 +133,11 @@ def _tree_of(text):
     except (SyntaxError, ValueError, RecursionError, MemoryError): return None
 
 
+def _source(node):
+    """RETURN: str, 'node' as its author wrote it."""
+    return units.as_written(ast.unparse(node))
+
+
 def _prefixed_f(text):
     """RETURN: bool, True where a letter stands right before a string, as in
     Python's r'...': a law has no such strings."""
@@ -157,6 +173,26 @@ class Law:
         try: answer = question.truth(self._tree)
         except _ERROR_TUPLE as error: return False, "", str(error)
         return answer, question.reason if answer is False else "", ""
+
+    def units_refused(self, sample):
+        """RETURN: str, why the units in the law do not go together, whatever
+        is stated: asked of 'sample', a value of the kind it is a law for;
+        None, they do."""
+        question = _Question(sample, "", _NOTHING_ASKED)
+        for node in ast.walk(self._tree):
+            if not isinstance(node, (ast.Compare, ast.BinOp, ast.Call)): continue
+            try: question.value(node)
+            except units.UnitError as error: return "'%s': %s" % (_source(node), error)
+            except _ERROR_TUPLE: pass
+        return None
+
+
+class _NothingAsked:
+    """In place of the program's functions: none is called, nothing known."""
+    def __getitem__(self, name): return lambda *argument_list: UNSTATED
+
+
+_NOTHING_ASKED = _NothingAsked()
 
 
 def _called_name(node):
@@ -198,9 +234,21 @@ def _said(value):
 def _compared(op, left, right):
     """RETURN: bool, whether 'left' and 'right' compare as 'op' says. Raises
     TypeError, in the same words on every Python, where they do not at all."""
+    if units.quantity_f(left, right): return _quantities_compared(op, left, right)
     try: return _COMPARE_DB[type(op)](left, right)
     except TypeError:
         raise TypeError("%s and %s do not compare" % (_said(left), _said(right))) from None
+
+
+def _quantities_compared(op, left, right):
+    """RETURN: bool, as '_compared', where a quantity is among them."""
+    if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, tuple):
+        return any(units.same(left, each) for each in right) is isinstance(op, ast.In)
+    if isinstance(left, tuple) or isinstance(right, tuple):
+        if not isinstance(op, (ast.Eq, ast.NotEq)):
+            raise TypeError("a list does not compare so")
+        return units.same(left, right) is isinstance(op, ast.Eq)
+    return _COMPARE_DB[type(op)](*units.aligned(left, right))
 
 
 class _Question:
@@ -225,7 +273,7 @@ class _Question:
            and isinstance(node.func, ast.Name) and node.func.id not in FUNCTION_DB:
             self.reason = value
             return False
-        raise TypeError("'%s' is neither true nor false" % ast.unparse(node))
+        raise TypeError("'%s' is neither true nor false" % _source(node))
 
     def _constant(self, node): return node.value
     def _name(self, node):     return self.name_db[node.id]
@@ -247,19 +295,29 @@ class _Question:
             answer = self.truth(node.operand)
             return UNSTATED if answer is UNSTATED else not answer
         value = self.value(node.operand)
-        if value is UNSTATED: return UNSTATED
-        return -value if isinstance(node.op, ast.USub) else +value
+        if value is UNSTATED or isinstance(node.op, ast.UAdd): return value
+        return units.negative(value) if units.quantity_f(value) else -value
 
     def _binary(self, node):
         left, right = self.value(node.left), self.value(node.right)
         if left is UNSTATED or right is UNSTATED: return UNSTATED
+        if units.quantity_f(left, right): return self._calculated(node.op, left, right)
         if isinstance(node.op, ast.Pow) and abs(right) > EXPONENT_MAX:
             raise ValueError("an exponent is at most %i" % EXPONENT_MAX)
         if isinstance(node.op, (ast.Mult, ast.Mod)) \
            and not all(isinstance(each, (int, float)) for each in (left, right)):
             raise TypeError("'%s' calculates with something else than numbers"
-                            % ast.unparse(node))
+                            % _source(node))
         return _BINARY_DB[type(node.op)](left, right)
+
+    @staticmethod
+    def _calculated(op, left, right):
+        """RETURN: object, as '_binary', where one of both is a quantity."""
+        if not isinstance(op, ast.Pow):
+            return units.calculated(_BINARY_DB[type(op)], left, right)
+        if not units.quantity_f(right) and abs(right) > EXPONENT_MAX:
+            raise ValueError("an exponent is at most %i" % EXPONENT_MAX)
+        return units.power(left, right)
 
     def _compare(self, node):
         left, result = self.value(node.left), True
@@ -274,7 +332,7 @@ class _Question:
         outer = self.value(node.value)
         if outer is UNSTATED: return UNSTATED
         if not hasattr(outer, "_place_db"):
-            raise TypeError("'%s' has no '%s'" % (ast.unparse(node.value), node.attr))
+            raise TypeError("'%s' has no '%s'" % (_source(node.value), node.attr))
         found = getattr(outer, node.attr)
         return UNSTATED if found is None and not outer._stated_f(node.attr) else found
 
@@ -283,7 +341,7 @@ class _Question:
         if outer is UNSTATED or index is UNSTATED: return UNSTATED
         try: return outer[index]
         except LookupError:
-            raise LookupError("'%s' has no [%r]" % (ast.unparse(node.value), index)) \
+            raise LookupError("'%s' has no [%r]" % (_source(node.value), index)) \
                   from None
 
     def _call(self, node):
@@ -292,12 +350,16 @@ class _Question:
             subject = self.value(node.func.value)
             if any(each is UNSTATED for each in [subject] + argument_list): return UNSTATED
             if not isinstance(subject, str):
-                raise TypeError("'%s' is no string" % ast.unparse(node.func.value))
+                raise TypeError("'%s' is no string" % _source(node.func.value))
             return getattr(subject, node.func.attr)(*argument_list)
         name = node.func.id
         if name == STATED: return argument_list[0] is not UNSTATED
         if any(each is UNSTATED for each in argument_list): return UNSTATED
-        function = FUNCTION_DB.get(name) or self.function_db[name]
+        function = FUNCTION_DB.get(name)
+        if function is None:
+            return self.function_db[name](*map(units.plain_number, argument_list))
+        if units.quantity_f(*argument_list) and name not in UNIT_BLIND_SET:
+            function = units.function_of(name)
         return function(*argument_list)
 
 
@@ -321,7 +383,8 @@ def _call_refused(node):
     name = _called_name(node)
     if name is None: return "a function is called by its name"
     if name in CONSTANT_DB or name in ("this", "key"): return "'%s' is no function" % name
-    if name == STATED and len(node.args) != 1: return "'stated' takes one argument"
+    if name in (STATED, "quantity") and len(node.args) != 1:
+        return "'%s' takes one argument" % name
     return _regex_refused(node.args[1]) if name == "regex" and len(node.args) == 2 else None
 
 
@@ -351,7 +414,7 @@ def _node_refused(node, called_set):
         return "'.%s' is no member" % node.attr
     if isinstance(node, ast.Constant) \
        and not isinstance(node.value, (int, float, str)):
-        return "'%s' is no value of a law" % ast.unparse(node)
+        return "'%s' is no value of a law" % _source(node)
     return None
 
 
@@ -360,7 +423,9 @@ def law_of(text):
     RETURN: [0] Law, the one that 'text' states; None, it is none.
             [1] str, why it is none; None, it is one.
     """
-    tree = _tree_of(text)
+    source, why = units.with_units(text)
+    if source is None: return None, "'%s': %s" % (text, why)
+    tree = _tree_of(source)
     if tree is None: return None, "'%s' is no law" % text
     called_set = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
     for node in ast.walk(tree):

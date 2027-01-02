@@ -20,6 +20,10 @@ authors         = [{ name = "Frank-Rene Schaefer" }]
 requires-python = ">=3.11"
 dependencies    = []
 
+#  WHAT A SPEC NEEDS WHERE IT NAMES A UNIT, 'quantity(km/s)'; nothing else does.
+[project.optional-dependencies]
+units = ["pint>=0.24"]
+
 [project.urls]
 Repository = "https://github.com/fschaef/hwucon"
 

@@ -26,7 +26,8 @@ On Debian and Ubuntu also as a package of the system, from the
 
     sudo apt-get install ./python3-hwucon_*.deb
 
-Python 3.11 or later, nothing else. The faces `hwucon.to.json`, `.toml`,
+Python 3.11 or later, nothing else; for a spec with units
+`pip install "hwucon[units]"`, which brings `pint`. The faces `hwucon.to.json`, `.toml`,
 `.xml`, `.csv`, `.hocon` and `hwucon.from.*` convert a file.
 
 ## Say what a text may hold

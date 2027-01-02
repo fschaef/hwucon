@@ -4,14 +4,14 @@
 # @hwut {
 #     title:   "A spec: what a text may hold, said in a text, and a text held against it"
 #     choices: ["guide", "readme", "itself", "kinds", "laws", "sections",
-#               "types", "records", "functions", "faulty", "mutated"]
+#               "types", "units", "records", "functions", "faulty", "mutated"]
 #     requirements: ["test_writing_support.python.hwucon_spec"]
 # }
 #
 """SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 ______________________________________________________________________________
 
-PURPOSE: README SECTION 19 (H-92 to H-101): 'parse_spec', 'Spec.parse', the
+PURPOSE: README SECTION 19 (H-92 to H-102): 'parse_spec', 'Spec.parse', the
          records, the faults.
 
 CHOICES: guide     'README-spec.md', every example of it: the files written
@@ -29,6 +29,9 @@ CHOICES: guide     'README-spec.md', every example of it: the files written
                    file name that was read as a path, what is gone.
          types     values and sections under a name; one narrowed by another;
                    names taken from two; a section that holds itself.
+         units     quantities: what a text may state and what the program gets,
+                   laws with units, temperatures, bits; laws whose units do
+                   not go together; 'pint' is missing.
          records   the classes, 'None' for what is not stated, places, bases,
                    the program's own words, what a fault carries; a text that
                    does not parse; nesting without end.
@@ -47,6 +50,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import fields
+from unittest    import mock
 
 _cur = os.path.abspath(os.path.dirname(__file__))
 while not os.path.isdir(os.path.join(_cur, "HWUT_ROOT")):
@@ -55,6 +59,7 @@ sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
 import hwucon                                              # noqa: E402
+from hwucon      import units                               # noqa: E402
 from hwucon.law  import law_of                             # noqa: E402
 from hwucon.spec import SPEC_OF_A_SPEC, _description_refused                     # noqa: E402
 
@@ -255,7 +260,7 @@ LAW_LIST = [
 ]
 
 NO_LAW_TUPLE = (
-    "1 <", "", "x < 5", "this + 1", "5", "'a'", "-this", "this < 5 km", "this = 5",
+    "1 <", "", "x < 5", "this + 1", "5", "'a'", "-this", "this = 5",
     "__import__('os')", "this.__class__ == 1", "this.upper == 1", "this.format() == 'a'",
     "[x for x in this] == 1", "(lambda: 1)() == 1", "f'{this}' == 'a'", "b'a' == this",
     "this if this else 1", "len == 1", "len(this, key=1) == 1", "stated() or true",
@@ -340,6 +345,72 @@ rule {
       'listen: 1, either { name: 5 }', 'listen: 1, either: 5', 'listen: 1, either: [ 1 ]',
       'listen: 1, full { name: "a", user: "b", room: "c" }', 'listen: 1, full { name: "a", user: "a" }', 'listen: 1, full { name: "x", user: "b" }',
       'listen: 1, tree { files: [ "a" ], folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }')
+
+
+UNIT_LIST = [
+    ("quantity(km/s): this > 1e-3 c",  ('"3e8 m/s"', '"400km/s"', '"3 m/s"', '400', '"400"', '"3 kg"', '"fast"')),
+    ("quantity(time)",                 ('"5 min"', '"1.5e3 ms"', '"-2 s"', '"5 m"', '"2*3 s"', '"1 s s"')),
+    ("quantity(s): this <= 300 us and this in (300 us, 1 us)",
+                                       ('"300 us"', '"0.3 ms"', '"0.0003 s"', '"0.31 ms"', '"1e-6 s"')),
+    ("quantity(degC): 0 degC < this < 300 K", ('"5 degC"', '"280 K"', '"0 degC"', '"273.15 K"', '"40 degC"', '"5 delta_degC"')),
+    ("quantity(delta_degC)",           ('"5 delta_degC"', '"5 degC"')),
+    ("quantity(MB/s): this >= 100 Mb/s", ('"12.5 MB/s"', '"12.4 MB/s"', '"1 Gb/s"', '"10 GHz"')),
+    ("quantity(percent): this <= 1",   ('"5 %"', '"100 percent"', '"2e6 ppm"', '5')),
+    ("quantity(EUR)",                  ('"5 EUR"', '"5 USD"')),
+    ("quantity(s) | null | 'never': this > 0 s", ('"1 s"', 'null', '"never"', '"0 s"', '"ever"')),
+    ("quantity(s) | number",           ('"1 min"', '5', '"5"')),
+    ("[quantity(ms)]: sum(this) < 1 s", ('[ "0.1 s", "1 us" ]', '[ ]', '[ "0.5 s", "600 ms" ]', '[ 5 ]', '"1 s"')),
+    ("[quantity(m)]: this[0] == max(this) and unique(this) and this != (1 m, 2 m)", ('[ "2 m", "150 cm" ]', '[ "1 m", "2 m" ]', '[ "1 m", "100 cm" ]')),
+    ("quantity(s): this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3",
+                                       ('"2 s"', '"2500 ms"', '"1 s"', '"3000 ms"', '"10 s"')),
+    ("quantity(m): abs(this) < 2 m*len('ab') and -this < 1 m and round(this, 1) == this and sqrt(this * this) == this",
+                                       ('"3.5 m"', '"4 m"', '"-0.5 m"', '"0.25 m"')),
+]
+UNIT_FAULT_LIST = [
+    "quantity", "quantity()", "quantity(foo)", "quantity(1 s)", "[quantity]", "Quantity(s)",
+    "quantity(s): this > 0", "quantity(s): this < 5 kg", "quantity(s): this < 5 foo", "quantity(s): this + 1 < 5 s",
+    "quantity(s): this > 0 s and this < 5 kg", "integer: this < 5 km", "[quantity(s)]: this[0] < 1 m",
+    "quantity(s): sin(this) < 1", "quantity(s): 2 ** this > 1", "quantity(degC): this * 2 < 50 degC",
+    "quantity(EUR): this < 5 USD", "string: len(this) < 5 m", "quantity(s): quantity('five') > this",
+]
+
+
+def test_units():
+    """RETURN: None. Quantities: the text's, the law's, the program's."""
+    for kind, text_list in UNIT_LIST:
+        print("--- x: \"%s\"" % kind)
+        spec = spec_of('spec { x: "%s" }' % kind)
+        for text in text_list:
+            record, fault_list = spec.parse("x: " + text, "text")
+            print("    %-22s %s" % (text, "=> %r" % (record.x,) if not fault_list
+                                    else str(fault_list[0]).partition(": TYPE: ")[2]))
+    print("--- members")
+    held("""spec {
+    <this>: "section: this.speed * this.time < 5 km and half(this.time) < 3000"
+    speed:  "quantity(speed)", time: "Time"
+}
+rule { Time: "quantity(time): this > 0 s -- of the ride" }""",
+         'speed: "10 m/s", time: "1 min"', 'speed: "36 km/h", time: "1 hour"', 'speed: "1 mm/s", time: "2 hour"',
+         'speed: "1 m/s"', 'time: "0 ms"', function_db={"half": lambda second_n: second_n / 2})
+    print("--- what the program gets")
+    spec   = spec_of('spec { t: "quantity(ms)" }')
+    t      = spec.parse('t: "2 s"', "text")[0].t
+    print("    %r, a float: %s; %r, %r; %s" % (t, isinstance(t, float), t.unit, t.stated, t + 1))
+    print("    %s" % spec.printed())
+    print("--- specs with a fault")
+    for kind in UNIT_FAULT_LIST:
+        _, fault_list = hwucon.parse_spec('spec { x: "%s" }' % kind, "spec")
+        print("    %-46s %s" % (kind, "; ".join(str(each).partition(": ")[2] for each in fault_list) or "NO FAULT"))
+    print("--- numbers and words that look like units and are none")
+    for law in ("this != 0x1F", "this < 1e5", "5 in (this, 1)", "1 if this else 2", "1 < this and 2 < this", "this != 2or this > 3"):
+        print("    %-26s %s" % (law, hwucon.parse_spec('spec { x: "integer: %s" }' % law, "spec")[1] or "a law, without 'pint'"))
+    print("--- 'pint' is missing")
+    units._registry.cache_clear()
+    with mock.patch.dict(sys.modules, pint=None):
+        for text in ('spec { x: "quantity(s)" }', 'spec { x: "integer: this < 5 m" }', 'spec { x: "integer: this < 5" }'):
+            print("    %s" % text)
+            faults(hwucon.parse_spec(text, "spec")[1])
+    units._registry.cache_clear()
 
 
 class Limits:
@@ -490,12 +561,12 @@ def test_faulty():
 
 RICH_SPEC = """words: [ "unit" ]
 spec { <this>: "section: stated(this.a)", a: "Port!", b: "[Port]: len(this) == 2", c: "Names | 'x' | null"
-       d: "Low: this > 5 -- low", e { <this>: "Both & More", h: "string" }, t: "gone -- x"
+       d: "Low: this > 5 -- low", e { <this>: "Both & More", h: "string" }, t: "gone -- x", q: "quantity(ms): 2 * this < 5 s"
        n { <any n>: "integer: key != 'a' and regex(key, '[a-z]+') or this in (1, 2)" }, u { <this>: "any", <unit>: "s" } }
 rule { Port: "integer: 1 <= this", Low: "Port: this < 9", Names: "[string]: unique(this)"
        Both { f: "Low", g: "[Both]" }, More { i: "any" } }"""
 RICH_TEXT = """a: 5, b: [ 1, 2 ], c: [ "a", "b" ], d: 7, e { h: "x", f: 8, g: [ { f: 6 }, { g { } } ], i: [ 1, { j: 2 } ] }
-n { b: 3, c: 2 }, u: { k: 5.5 }"""
+n { b: 3, c: 2 }, q: "20 us", u: { k: 5.5 }"""
 
 
 def mutated(text, stream):
@@ -541,6 +612,7 @@ HwutRunner(sys.argv,
     "laws":      test_laws,
     "sections":  test_sections,
     "types":     test_types,
+    "units":     test_units,
     "records":   test_records,
     "functions": test_functions,
     "faulty":    test_faulty,

@@ -1,0 +1,136 @@
+--- x: "quantity(km/s): this > 1e-3 c"
+    "3e8 m/s"              => 300000.0
+    "400km/s"              => 400.0
+    "3 m/s"                'x' is a quantity such as "1 km/s": this > 1e-3 c, not "3 m/s"
+    400                    'x' is a quantity such as "1 km/s": this > 1e-3 c, not 400
+    "400"                  'x' is a quantity such as "1 km/s": this > 1e-3 c, not "400"
+    "3 kg"                 'x' is a quantity such as "1 km/s": this > 1e-3 c, not "3 kg"
+    "fast"                 'x' is a quantity such as "1 km/s": this > 1e-3 c, not "fast"
+--- x: "quantity(time)"
+    "5 min"                => 300.0
+    "1.5e3 ms"             => 1.5
+    "-2 s"                 => -2.0
+    "5 m"                  'x' is a quantity such as "1 s", not "5 m"
+    "2*3 s"                'x' is a quantity such as "1 s", not "2*3 s"
+    "1 s s"                'x' is a quantity such as "1 s", not "1 s s"
+--- x: "quantity(s): this <= 300 us and this in (300 us, 1 us)"
+    "300 us"               => 0.0003
+    "0.3 ms"               => 0.0003
+    "0.0003 s"             => 0.0003
+    "0.31 ms"              'x' is a quantity such as "1 s": this <= 300 us and this in (300 us, 1 us), not "0.31 ms"
+    "1e-6 s"               => 1e-06
+--- x: "quantity(degC): 0 degC < this < 300 K"
+    "5 degC"               => 5.0
+    "280 K"                => 6.85
+    "0 degC"               'x' is a quantity such as "1 degC": 0 degC < this < 300 K, not "0 degC"
+    "273.15 K"             'x' is a quantity such as "1 degC": 0 degC < this < 300 K, not "273.15 K"
+    "40 degC"              'x' is a quantity such as "1 degC": 0 degC < this < 300 K, not "40 degC"
+    "5 delta_degC"         'x' is a quantity such as "1 degC": 0 degC < this < 300 K, not "5 delta_degC"
+--- x: "quantity(delta_degC)"
+    "5 delta_degC"         => 5.0
+    "5 degC"               'x' is a quantity such as "1 delta_degC", not "5 degC"
+--- x: "quantity(MB/s): this >= 100 Mb/s"
+    "12.5 MB/s"            => 12.5
+    "12.4 MB/s"            'x' is a quantity such as "1 MB/s": this >= 100 Mb/s, not "12.4 MB/s"
+    "1 Gb/s"               => 125.0
+    "10 GHz"               'x' is a quantity such as "1 MB/s": this >= 100 Mb/s, not "10 GHz"
+--- x: "quantity(percent): this <= 1"
+    "5 %"                  => 5.0
+    "100 percent"          => 100.0
+    "2e6 ppm"              'x' is a quantity such as "1 percent": this <= 1, not "2e6 ppm"
+    5                      'x' is a quantity such as "1 percent": this <= 1, not 5
+--- x: "quantity(EUR)"
+    "5 EUR"                => 5.0
+    "5 USD"                'x' is a quantity such as "1 EUR", not "5 USD"
+--- x: "quantity(s) | null | 'never': this > 0 s"
+    "1 s"                  => 1.0
+    null                   => None
+    "never"                => 'never'
+    "0 s"                  'x' is a quantity such as "1 s" or null or "never": this > 0 s, not "0 s"
+    "ever"                 'x' is a quantity such as "1 s" or null or "never": this > 0 s, not "ever"
+--- x: "quantity(s) | number"
+    "1 min"                => 60.0
+    5                      => 5
+    "5"                    'x' is a quantity such as "1 s" or a number, not "5"
+--- x: "[quantity(ms)]: sum(this) < 1 s"
+    [ "0.1 s", "1 us" ]    => (100.0, 0.001)
+    [ ]                    => ()
+    [ "0.5 s", "600 ms" ]  'x' is a list of quantities such as "1 ms": sum(this) < 1 s, not a list of 2
+    [ 5 ]                  'x[0]' is a quantity such as "1 ms", not 5
+    "1 s"                  'x' is a list of quantities such as "1 ms": sum(this) < 1 s, not "1 s"
+--- x: "[quantity(m)]: this[0] == max(this) and unique(this) and this != (1 m, 2 m)"
+    [ "2 m", "150 cm" ]    => (2.0, 1.5)
+    [ "1 m", "2 m" ]       'x' is a list of quantities such as "1 m": this[0] == max(this) and unique(this) and this != (1 m, 2 m), not a list of 2
+    [ "1 m", "100 cm" ]    'x' is a list of quantities such as "1 m": this[0] == max(this) and unique(this) and this != (1 m, 2 m), not a list of 2
+--- x: "quantity(s): this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3"
+    "2 s"                  => 2.0
+    "2500 ms"              'x' is a quantity such as "1 s": this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3, not "2500 ms"
+    "1 s"                  'x' is a quantity such as "1 s": this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3, not "1 s"
+    "3000 ms"              'x' is a quantity such as "1 s": this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3, not "3000 ms"
+    "10 s"                 'x' is a quantity such as "1 s": this % 1 s == 0 s and 2 * this >= 4 s and this ** 2 < 100 s**2 and this / 1 s != 3, not "10 s"
+--- x: "quantity(m): abs(this) < 2 m*len('ab') and -this < 1 m and round(this, 1) == this and sqrt(this * this) == this"
+    "3.5 m"                => 3.5
+    "4 m"                  'x' is a quantity such as "1 m": abs(this) < 2 m*len('ab') and -this < 1 m and round(this, 1) == this and sqrt(this * this) == this, not "4 m"
+    "-0.5 m"               'x' is a quantity such as "1 m": abs(this) < 2 m*len('ab') and -this < 1 m and round(this, 1) == this and sqrt(this * this) == this, not "-0.5 m"
+    "0.25 m"               'x' is a quantity such as "1 m": abs(this) < 2 m*len('ab') and -this < 1 m and round(this, 1) == this and sqrt(this * this) == this, not "0.25 m"
+--- members
+--- spec
+    spec {
+        <this>: "section: this.speed * this.time < 5 km and half(this.time) < 3000"
+        speed:  "quantity(speed)", time: "Time"
+    }
+    rule { Time: "quantity(time): this > 0 s -- of the ride" }
+--- text
+    speed: "10 m/s", time: "1 min"
+  => Document(speed=10.0, time=60.0)
+--- text
+    speed: "36 km/h", time: "1 hour"
+  => text:1:1: TYPE: the text does not hold: this.speed * this.time < 5 km and half(this.time) < 3000; speed is "36 km/h", time is "1 hour"
+--- text
+    speed: "1 mm/s", time: "2 hour"
+  => text:1:1: TYPE: the text does not hold: this.speed * this.time < 5 km and half(this.time) < 3000; speed is "1 mm/s", time is "2 hour"
+--- text
+    speed: "1 m/s"
+  => Document(speed=1.0, time=None)
+--- text
+    time: "0 ms"
+  => text:1:7: TYPE: 'time' is a quantity such as "1 s": this > 0 s, not "0 ms" -- of the ride
+--- what the program gets
+    2000.0, a float: True; 'ms', '2 s'; 2001.0
+    t                        quantity(ms)
+
+--- specs with a fault
+    quantity                                       TYPE: 'spec.x': a quantity names its unit => quantity(km/s)
+    quantity()                                     TYPE: 'spec.x': '' is no unit => quantity(km/s), or a type: quantity(time), quantity(length), quantity(data)
+    quantity(foo)                                  TYPE: 'spec.x': 'foo' is no unit => quantity(km/s), or a type: quantity(time), quantity(length), quantity(data)
+    quantity(1 s)                                  TYPE: 'spec.x': '1 s' is no unit => quantity(km/s), or a type: quantity(time), quantity(length), quantity(data)
+    [quantity]                                     TYPE: 'spec.x': a quantity names its unit => quantity(km/s)
+    Quantity(s)                                    TYPE: 'spec.x': 'Quantity(s)' is no kind => string, integer, float, number, boolean, any, quantity(<unit>), a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+    quantity(s): this > 0                          VOCABULARY: 'this > 0': a number without a unit meets a quantity => write its unit
+    quantity(s): this < 5 kg                       VOCABULARY: 'this < 5 kg': s and kg do not go together
+    quantity(s): this < 5 foo                      TYPE: 'spec.x': 'this < 5 foo': 'foo' is no unit
+    quantity(s): this + 1 < 5 s                    VOCABULARY: 'this + 1 < 5 s': a number without a unit meets a quantity => write its unit
+    quantity(s): this > 0 s and this < 5 kg        VOCABULARY: 'this < 5 kg': s and kg do not go together
+    integer: this < 5 km                           VOCABULARY: 'this < 5 km': a number without a unit meets a quantity => write its unit
+    [quantity(s)]: this[0] < 1 m                   VOCABULARY: 'this[0] < 1 m': s and m do not go together
+    quantity(s): sin(this) < 1                     VOCABULARY: 'sin(this) < 1': 'sin' takes no quantity => abs, round, sqrt, min, max, sorted, sum
+    quantity(s): 2 ** this > 1                     VOCABULARY: '2 ** this > 1': an exponent has no unit
+    quantity(degC): this * 2 < 50 degC             VOCABULARY: 'this * 2 < 50 degC': a temperature is not calculated with => a difference, in delta_degC, or K
+    quantity(EUR): this < 5 USD                    VOCABULARY: 'this < 5 USD': EUR and USD do not go together
+    string: len(this) < 5 m                        VOCABULARY: 'len(this) < 5 m': a number without a unit meets a quantity => write its unit
+    quantity(s): quantity('five') > this           VOCABULARY: 'five > this': 'five' is no quantity
+--- numbers and words that look like units and are none
+    this != 0x1F               a law, without 'pint'
+    this < 1e5                 a law, without 'pint'
+    5 in (this, 1)             a law, without 'pint'
+    1 if this else 2           [SpecFault(kind=<E_SpecFault.TYPE: 2>, file='spec', position=Position(line=1, column=11), message="'spec.x': '1 if this else 2': a law compares, calculates and calls, and nothing else", what='law', path=('spec', 'x'), place='rule.Section.<any name>', key_position=Position(line=1, column=8))]
+    1 < this and 2 < this      a law, without 'pint'
+    this != 2or this > 3       a law, without 'pint'
+--- 'pint' is missing
+    spec { x: "quantity(s)" }
+    spec:1:11: TYPE: 'spec.x': a unit needs the Python module 'pint' => pip install "hwucon[units]"
+    spec { x: "integer: this < 5 m" }
+    spec:1:11: TYPE: 'spec.x': 'this < 5 m': a unit needs the Python module 'pint' => pip install "hwucon[units]"
+    spec { x: "integer: this < 5" }
+    no fault
+<hwut-end>

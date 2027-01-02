@@ -1064,7 +1064,7 @@ DECISION  Ruled 2026-08-24, 2026-12-29 and 2027-01-02, collected in hwut's
           and a name 'len' would be the function.
           THE LAW'S LANGUAGE IS THAT OF hwut's CONSTRAINTS ('hwucon/law.py'),
           with 'regex', 'unique', 'stated', 'key' and the members of a section
-          beside it, without units yet. It is meant to become the one
+          beside it; its units are T-55. It is meant to become the one
           evaluator of both: two copies would drift apart. It is answered by a
           walk of its own, never run as Python.
           WHAT IS NOT STATED IS NOTHING TO OBJECT TO: 'this.low <= this.high'
@@ -1116,3 +1116,30 @@ COST      The file on the release is called '..._0.1.0.a3_all.deb': GitHub
           writes '.' for '~'. The version within is right.
 GRAVEYARD 'debhelper' and a 'debian/' directory: a second description of what
           'pyproject.toml' states, for a package that Debian does not build.
+
+
+T-55  QUANTITIES WITH UNITS, IN PYTHON, BY 'pint' (2027-01-02)
+PROBLEM   'timeout: 5' does not say of what, and a law that compares it with
+          a speed of light cannot be written.
+DECISION  Ordered 2027-01-02. 'quantity(km/s)' is a kind. The text states a
+          string with any unit of that dimension; the program gets a number
+          in the unit that the spec names, a float that knows what was
+          stated.
+          'pint' READS THE UNITS, AND IS NOT BROUGHT ALONG: 'hwucon[units]'.
+          It is imported when a spec names a unit; whoever names none needs
+          none, and the package stays without a dependency.
+          THE UNITS ARE hwut's ('units.py' there, E-191 to E-206): one
+          spelling means one thing in both. The module here is meant to
+          become the one of both, as the laws are (T-53).
+          LAWS WHOSE UNITS CANNOT GO TOGETHER ARE FOUND AS THE SPEC IS READ:
+          each comparison and calculation is tried once on a value of the
+          kind it is for. 'this > 0' of a time is such a one.
+          TWO VALUES THAT A CONVERSION ALONE SETS APART ARE EQUAL. MEASURED:
+          '300 us' is 0.00029999999999999997 s by pint, and '0.0003 s' would
+          break 'this <= 300 us'. They compare as equal within 1e-12 of
+          their size, and the program's number is rounded to 15 digits; a
+          temperature's to 12, where a zero lies between.
+COST      The first spec with a unit takes the time of reading pint's units.
+          A text states a string, "5 s": HWUCON has no number with a unit.
+GRAVEYARD A table of our own, 1051 units by factor and exponents, 35 KB: what
+          another language will need, and a second truth beside pint here.

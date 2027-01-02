@@ -41,7 +41,7 @@ import re
 from dataclasses import dataclass, field, make_dataclass, replace
 from enum        import Enum, auto
 
-from .       import plain
+from .       import plain, units
 from .law    import UNSTATED, law_of, outside_strings
 from .parser import (Entry, ListNode, ObjectNode, ParseFault, Position,
                      ScalarNode, _number, key_place, key_text, parse,
@@ -80,12 +80,15 @@ def place_of(record, key=None, name=None):
 
 # --- a description: kind [!] [: law] [-- text] ------------------------------
 
-KIND_TUPLE   = ("string", "integer", "float", "number", "boolean", "any")
+KIND_TUPLE   = ("string", "integer", "float", "number", "boolean", "any", "quantity")
 SECTION_KIND = "section"           # a section written in place, of '<this>'
 GONE_KIND    = "gone"              # a name that is refused; the text, why
 _RESERVED    = KIND_TUPLE + (SECTION_KIND, GONE_KIND)
+_KIND_TEXT    = ", ".join("quantity(<unit>)" if each == "quantity" else each
+                          for each in KIND_TUPLE)
 _ABSENT      = object()            # no value: a fault stands for it
 
+_QUANTITY_RE  = re.compile(r"quantity\s*(?:\(([^()]*)\))?\Z")
 _RULE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*\Z")
 _TEXT_RE      = re.compile(r"(?:^|\s)--(?:\s|$)")
 _THIS         = "<this>"
@@ -101,6 +104,8 @@ class _Alternative:
     list_f:  bool   = False        # '[ ]'
     literal: object = _ABSENT      # the value itself, where it is one
     rule:    object = None         # _Value | _Section, where 'word' is a rule
+    unit:    str    = ""           # of a 'quantity(km/s)': 'km/s'
+    written: str    = ""           # ... and as it is written, 'quantity(speed)'
 
 
 @dataclass(slots=True)
@@ -152,10 +157,22 @@ def _alternative_of(text):
     if isinstance(number, (int, float)): return _Alternative(literal=number), None
     list_f = text.startswith("[") and text.endswith("]")
     word   = text[1:-1].strip() if list_f else text
-    if _RULE_NAME_RE.match(word): return _Alternative(word, list_f), None
+    match  = _QUANTITY_RE.match(word)
+    if match is not None: return _quantity_of(match.group(1), list_f)
+    if _RULE_NAME_RE.match(word): return _Alternative(word, list_f, written=word), None
     return None, "'%s' is no kind => %s, a rule, a value as 'any' or null; " \
                  "'[string]' is a list, 'integer | null' one or the other" \
-                 % (text, ", ".join(KIND_TUPLE))
+                 % (text, _KIND_TEXT)
+
+
+def _quantity_of(name, list_f):
+    """RETURN: as '_alternative_of', for 'quantity(<name>)'; 'name' None: no
+    unit is named."""
+    if name is None: return None, "a quantity names its unit => quantity(km/s)"
+    unit, why = units.unit_of(name)
+    if unit is None: return None, why
+    return _Alternative("quantity", list_f, unit=unit,
+                        written="quantity(%s)" % name.strip()), None
 
 
 def _split_of(text):
@@ -213,7 +230,7 @@ def _written(value, separator=" | "):
     """RETURN: str, the _Value 'value' as a spec writes it, one blank where
     any number may stand."""
     text = separator.join(_shown(each.literal, "'") if each.literal is not _ABSENT
-                          else "[%s]" % each.word if each.list_f else each.word
+                          else "[%s]" % each.written if each.list_f else each.written
                           for each in value.alternative_list)
     if value.required_f:      text += "!"
     if value.law is not None: text += ": %s" % value.law.text
@@ -235,6 +252,7 @@ _LIST_TEXT_DB = {"string":  "strings",  "integer": "integers",
 def _shown(value, quote='"'):
     """RETURN: str, a plain value as a text states it: '"ssh"', '12', 'null';
     what holds more than a scalar by its kind alone."""
+    if isinstance(value, units.Quantity): return _shown(value.stated, quote)
     if isinstance(value, dict):          return "a section"
     if isinstance(value, (list, tuple)):
         return "a list of %i" % len(value) if value else "[ ]"
@@ -254,6 +272,10 @@ def _kind_text(value):
     for each in value.alternative_list:
         if each.literal is not _ABSENT:
             part_list.append(_shown(each.literal))
+            continue
+        if each.unit:
+            part_list.append('%s such as "1 %s"' % ("a list of quantities" if each.list_f
+                                                   else "a quantity", each.unit))
             continue
         if each.list_f:
             part_list.append("a list of %s" % _LIST_TEXT_DB.get(each.word, each.word))
@@ -284,9 +306,12 @@ def _said(value):
     return " -- %s" % value.text if value.text else ""
 
 
-def _of_kind(kind, value):
-    """RETURN: object, the plain 'value' where it is of the 'kind' -- as a
-    float where that is asked and an integer stands --; _ABSENT, else."""
+def _of_kind(alternative, value):
+    """RETURN: object, the plain 'value' where it is of the kind that the
+    'alternative' states -- as a float where that is asked and an integer
+    stands, a quantity in the unit that is asked --; _ABSENT, else."""
+    kind = alternative.word
+    if kind == "quantity": return _quantity_in(alternative.unit, value)
     if kind == "any":     return value
     if kind == "string":  return value if isinstance(value, str) else _ABSENT
     if kind == "boolean": return value if isinstance(value, bool) else _ABSENT
@@ -294,6 +319,13 @@ def _of_kind(kind, value):
     if kind == "integer": return value if isinstance(value, int) else _ABSENT
     if not isinstance(value, (int, float)): return _ABSENT
     return float(value) if kind == "float" else value
+
+
+def _quantity_in(unit, value):
+    """RETURN: units.Quantity, the one that 'value' states, in 'unit';
+    _ABSENT, it states none."""
+    found = units.quantity(value, unit) if isinstance(value, str) else None
+    return _ABSENT if found is None else found
 
 
 # --- the walk ---------------------------------------------------------------
@@ -406,7 +438,7 @@ class _Walk:
         if isinstance(rule, _Section):
             if isinstance(node, ObjectNode): return self.section(rule, node, at)
             return _ABSENT
-        return _of_kind(alternative.word, plain._plain(node))
+        return _of_kind(alternative, plain._plain(node))
 
     def _refused(self, value, node, at):
         """RETURN: _ABSENT. 'node' is not what the _Value 'value' admits."""
@@ -520,7 +552,7 @@ def _shape_fits(alternative, node):
         return any(_shape_fits(each, node) if each.literal is _ABSENT
                    else plain.same(each.literal, plain._plain(node))
                    for each in rule.alternative_list)
-    return _of_kind(alternative.word, plain._plain(node)) is not _ABSENT
+    return _of_kind(alternative, plain._plain(node)) is not _ABSENT
 
 
 def _law_list(section):
@@ -565,7 +597,8 @@ def _class_name(place):
 
 
 _TYPE_DB = {"string": str, "integer": int, "float": float, "boolean": bool,
-            "number": int | float, "any": object, GONE_KIND: object}
+            "number": int | float, "any": object, "quantity": units.Quantity,
+            GONE_KIND: object}
 
 
 def _type_of(member):
@@ -772,7 +805,7 @@ class _Reader:
     def _no_rule(self, entry, word):
         """RETURN: None. The fault of a name that is neither kind nor rule."""
         self.fault(entry, "'%s' is no kind => %s" % (word, ", ".join(
-                       KIND_TUPLE + tuple(self.rule_db))), E_SpecFault.TYPE)
+                       (_KIND_TEXT,) + tuple(self.rule_db))), E_SpecFault.TYPE)
 
     def _joining(self, section):
         """RETURN: None. 'section' knows the rules whose names it takes; a
@@ -836,16 +869,18 @@ class _Reader:
                 self.fault(section.entry, "'%s' and '%s' would be one field, '%s'"
                            % (other, name, field_name(name)))
         if section.this is not None:
-            self._law_checked(section.this, section.this.entry, section)
+            self._law_checked(section.this, section.this.entry, section, _Sample(section))
 
     def _law_of_one(self, value):
         """RETURN: None. As '_law_checked', for a name described by a string."""
-        self._law_checked(value, value.entry, _only_section(value))
+        self._law_checked(value, value.entry, _only_section(value), _sample_of(value))
 
-    def _law_checked(self, value, entry, section):
+    def _law_checked(self, value, entry, section, sample):
         """RETURN: None. A fault per function that the law of 'value' calls and
         nobody knows, and per member that the 'section' it is asked of does
-        not have; 'section' None: it is asked of no section."""
+        not have; 'section' None: it is asked of no section. One, where its
+        units do not go together with those of the 'sample', a value of the
+        kind it is asked of."""
         if value.law is None: return
         for name in value.law.call_tuple:
             if name not in self.function_db:
@@ -853,6 +888,8 @@ class _Reader:
                            "'function_db'" % name)
         for path in value.law.member_tuple if section is not None else ():
             self._member_checked(entry, path, section)
+        why = value.law.units_refused(sample)
+        if why is not None: self.fault(entry, why)
 
     def _member_checked(self, entry, path, section):
         """RETURN: None. A fault, where 'path', the names of 'this.a.b', leads
@@ -884,6 +921,38 @@ def _only_section(member):
         if len(member.alternative_list) > 1 or only.list_f: return None
         member = only.rule
     return member
+
+
+class _Sample:
+    """Stands for a record of the 'section', before there is one: each name
+    with a sample of what it holds."""
+    _place_db = {}
+
+    def __init__(self, section):
+        self._member_db = {field_name(key): member for key, member in section.all_db.items()}
+
+    def _stated_f(self, name): return True
+
+    def __getattr__(self, name):
+        """RETURN: object, as '_sample_of', for the member 'name'."""
+        return _sample_of(self._member_db.get(name))
+
+
+def _sample_of(member):
+    """RETURN: object, a value as 'member' takes it, with the unit it has: 1,
+    '1 km/s', a list of one; UNSTATED, where it is no number, quantity or
+    string, or one of several kinds."""
+    if isinstance(member, _Section): return _Sample(member)
+    kind_list = [] if member is None else [each for each in member.alternative_list
+                                           if each.literal is _ABSENT]
+    if len(kind_list) != 1: return UNSTATED
+    only = kind_list[0]
+    if only.rule is not None:                       result = _sample_of(only.rule)
+    elif only.unit:                                 result = units.quantity("1 " + only.unit, only.unit)
+    elif only.word in ("integer", "float", "number"): result = 1
+    elif only.word == "string":                     result = "text"
+    else:                                           return UNSTATED
+    return (result,) if only.list_f and result is not UNSTATED else result
 
 
 class Spec:
