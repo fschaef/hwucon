@@ -2,18 +2,34 @@
 
 A configuration language, and its parsers in eighteen programming languages.
 
-HWUCON reads like HOCON with the cooking taken out: objects, lists, scalars,
-tables, variants, and symbol tables a program hands in. One text reads the
-same in every language, fault for fault and column for column.
+A text that a person writes and a program reads:
 
-    document, faults = parse(text_or_stream, "rig.conf")
+    title:   "pump rig"              # a string carries quotes
+    port:    8080
+    log_dir: "/var/log/rig"
+    caps { low: 1, high: 9 }         # a section
+    pins [ name, number ] {          # a table: the names stand once
+        pump:  [ "P1", 17 ]
+        valve: [ "V1", 4 ]
+    }
+
+Beside that there are lists, variants ("on Windows, this instead"), and
+references to a name above. Nothing else: no file is included, no environment
+variable looked up. Whoever knows HOCON or JSON reads it at once. The whole
+language on one page: [`hwucon/README.txt`](https://github.com/fschaef/hwucon/blob/main/hwucon/README.txt), section 0.
+
+    import hwucon
+    document, faults = hwucon.parse(open("rig.conf"), "rig.conf")
+
+A mistake in the text is no exception but an entry in `faults`, with its line and
+column. The same text reads the same in every language, its faults included.
 
 | Where | What |
 |---|---|
 | `hwucon/` | the reference parser (Python), the converters, `README.txt` (the language, rule by rule, H-n), `grammar.txt` |
 | `libs/<language>/` | the parser in C, C++, node, Perl, Java, C#, Go, Rust, Erlang, Guile, Haskell, Prolog, Fortran, bash, PowerShell |
 | `libs/verilog_c_testbench/`, `libs/vhdl_c_testbench/` | the C parser bound to SystemVerilog (DPI) and to VHDL (VHPIDIRECT): for a test bench in simulation, measured with Verilator and with GHDL. No parser in hardware: nothing of it can be synthesised |
-| `libs/<language>/TEST` | seven pages per language, held against the reference's GOOD files by link |
+| `libs/<language>/TEST` | the tests of each language, held against the recorded output of the reference |
 | `editors/` | syntax colours for Vim, Emacs, VS Code, Pygments |
 | `RATIONALE.txt` | why it is as it is |
 
@@ -34,7 +50,7 @@ Python 3.11 or later, nothing else; for a spec with units
 
 A **spec** states it once, in HWUCON, shaped as the text it describes. One string
 says everything about a name: its kind, `!` where it must be stated, a law, and
-what it is for.
+what it is for. A file `rig.spec.hwucon`:
 
     spec {
         title: "string! -- what the rig is"
@@ -42,12 +58,11 @@ what it is for.
         caps   { <this>: "section: this.low <= this.high", low: "number", high: "number" }
     }
 
-From a program, the values come in classes made from the spec, every fault at
-its line and column:
+A file `rig.conf`, with a mistake in its second line:
 
-    spec, faults = hwucon.parse_spec(open("rig.spec.hwucon"), "rig.spec.hwucon")
-    rig,  faults = spec.parse(open("rig.conf"), "rig.conf")
-    rig.caps.low                  # None where the text does not state it
+    title: "pump rig"
+    port: 70000
+    caps { low: 1 }
 
 From the command line, for a program in any language:
 
@@ -55,25 +70,36 @@ From the command line, for a program in any language:
 
     rig.conf:2:7: TYPE: 'port' is an integer: 1 <= this <= 65535, not 70000
 
+In Python, the values come in classes made from the spec:
+
+    spec, faults = hwucon.parse_spec(open("rig.spec.hwucon"), "rig.spec.hwucon")
+    rig,  faults = spec.parse(open("rig.conf"), "rig.conf")
+    rig.caps.low                  # 1
+    rig.caps.high                 # None: the file does not state it
+    rig.port                      # None: what is faulty is not handed out
+
 How it works, by example: [`hwucon/README-spec.md`](https://github.com/fschaef/hwucon/blob/main/hwucon/README-spec.md). Every
 rule of a spec: `hwucon/README.txt`, section 19.
 
-The parser in another language comes with the same package, as source files:
+## In another language
+
+The parsers of the other languages come with the same package, as source files:
 
     hwucon.libs c ~/rig/hwucon     # writes the C port, says how to build with it
 
-For a small device the C parser is built with what a project needs: without
+## On a small device
+
+The C parser is built with what a project needs: without
 variants, tables, strings or floats, with integers of 64, 32, 16 or 8 bits. A
 usual one takes 13 KB of flash on a Cortex-M4, the C library included
 (`hwucon/README.txt`, section 20):
 
     cc -DHWUCON_WITHOUT_ALL -DHWUCON_WITH_STRINGS -DHWUCON_INT_BITS=32 ...
 
-The Rust parser does the same by the features of its crate, without `std`:
+The Rust parser does the same by the features of its crate, without `std`. It is
+written by `hwucon.libs rust <dir>`, and named in your `Cargo.toml`:
 
-    hwucon = { ..., default-features = false, features = ["strings", "int32"] }
-
-One package, one number, from this repository alone.
+    hwucon = { path = "<dir>/rust", default-features = false, features = ["strings", "int32"] }
 
 ## Colours in an editor
 
@@ -113,7 +139,7 @@ What is coloured, what is marked as wrong, and Pygments and Sphinx:
 
 ## Test
 
-The pages are run by [hwut](https://github.com/fschaef/hwut), from PyPI, and
+The tests are run by [hwut](https://github.com/fschaef/hwut), from PyPI, and
 the ports are built in its development container (podman):
 
     pip install -r adm/requirements.txt

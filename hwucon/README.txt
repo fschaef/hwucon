@@ -1618,7 +1618,9 @@ H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
      A PROGRAM AND A PARSER BUILT WITH OTHER SWITCHES DO NOT LINK, where the
      tree would look different.
 
-     THE MEMORY grows with the text. The program may name its own:
+     THE MEMORY grows with the text, and comes from 'realloc': it is the 'heap'
+     of the table below, and given back with the tree. Nothing of it is set
+     aside when the program is built. The program may name its own:
      '-DHWUCON_RESIZE=my_resize' in place of 'realloc' and 'free', and
      'HWUCON_OUT_OF_MEMORY()' for the day it gives none -- 'abort()' if nothing
      else is said; it must not return.
@@ -1640,7 +1642,7 @@ H-104 THE RUST PARSER IS TAILORED ALIKE, by the features of its crate. By
      default all are in. Who counts bytes asks for what the texts hold, and
      for the width of an integer, one at least:
 
-         hwucon = { ..., default-features = false,
+         hwucon = { path = "<dir>/rust", default-features = false,
                     features = ["strings", "int32"] }
 
          variants  tables  strings  templates  expressions  joins
