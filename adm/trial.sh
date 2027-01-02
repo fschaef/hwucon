@@ -43,8 +43,8 @@ PY
 [ "$(empty/bin/hwucon.to.json rig.conf | tr -d ' \n')" = '{"name":"rig","port":7,"last":[1,2]}' ] \
     || failed "'hwucon.to.json' did not write the file as JSON"
 
-printf 'spec { name { kind: "string" }, port { kind: "integer", constraint: ">= 8, <= 9" }, last { kind: [ "integer" ] } }\n' > rig.spec.hwucon
-[ "$(empty/bin/hwucon.check rig.spec.hwucon rig.conf)" = "rig.conf:2:7: TYPE: 'port' is an integer, >= 8, <= 9, not 7" ] \
+printf 'spec { name: "string!", port: "integer: 8 <= this <= 9", last: "[integer]" }\n' > rig.spec.hwucon
+[ "$(empty/bin/hwucon.check rig.spec.hwucon rig.conf)" = "rig.conf:2:7: TYPE: 'port' is an integer: 8 <= this <= 9, not 7" ] \
     || failed "'hwucon.check' did not hold the file against a spec"
 
 empty/bin/hwucon.libs c "$WORK/port" > libs.txt || failed "'hwucon.libs c' refused"

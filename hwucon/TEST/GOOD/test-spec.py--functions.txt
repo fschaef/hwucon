@@ -1,0 +1,30 @@
+--- spec
+    spec {
+        with: "string: known(this)"
+        both: "[Tool]"
+        n:    "integer: half(this) > 1 and known('make')"
+        or:   "string: this == '' or not known(this)"
+    }
+    rule { Tool: "string: len(this) < 9 and known(this) -- a tool of ours" }
+--- text
+    with: "make", both: [ "make", "cmake" ], n: 4, or: "ant"
+  => Document(with_='make', both=('make', 'cmake'), n=4, or_='ant')
+--- text
+    with: "ant"
+  => text:1:7: TYPE: 'with': 'ant' is none of make, cmake
+--- text
+    both: [ "make", "ant", "makemakemake" ]
+  => text:1:17: TYPE: 'both[1]': 'ant' is none of make, cmake
+  => text:1:24: TYPE: 'both[2]' is a string: len(this) < 9 and known(this), not "makemakemake" -- a tool of ours
+--- text
+    n: 2
+  => text:1:4: TYPE: 'n' is an integer: half(this) > 1 and known('make'), not 2
+--- text
+    or: "make"
+  => text:1:5: TYPE: 'or' is a string: this == '' or not known(this), not "make"
+--- one that nobody hands in
+    spec:4:11: VOCABULARY: 'half': no such function => hand it in with 'function_db'
+--- none is asked: what hangs on it is left open, the rest is not
+    ('known', 'half')
+    text:1:29: TYPE: 'both[1]' is a string: len(this) < 9 and known(this), not "makemakemake" -- a tool of ours
+<hwut-end>

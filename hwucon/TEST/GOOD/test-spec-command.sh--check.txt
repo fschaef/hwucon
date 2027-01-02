@@ -1,23 +1,23 @@
 $ hwucon.check rig.spec.hwucon
-    title                    a string, REQUIRED -- what the rig is
-    port                     an integer, >= 1, <= 65535
-    image                    a string, check 'file_stands'
+    title                    string! -- what the rig is
+    port                     integer: 1 <= this <= 65535
+    image                    string: file_stands(this)
     [exit 0]
 $ hwucon.check rig.spec.hwucon good.conf
-    stderr: note: not asked here, the program's own checks: 'file_stands'
+    stderr: note: not asked here, functions of the program: 'file_stands'
     [exit 0]
 $ hwucon.check rig.spec.hwucon good.conf bad.conf broken.conf
-    bad.conf:1:1: VOCABULARY: states no 'title' => title: a string
-    bad.conf:1:7: TYPE: 'port' is an integer, >= 1, <= 65535, not 70000
+    bad.conf:1:1: VOCABULARY: states no 'title' => title: a string -- what the rig is
+    bad.conf:1:7: TYPE: 'port' is an integer: 1 <= this <= 65535, not 70000
     bad.conf:2:1: VOCABULARY: 'ports' is no key => title, port, image
     broken.conf:1:8: SYNTAX: a string is written in double quotes: "probe"
-    stderr: note: not asked here, the program's own checks: 'file_stands'
+    stderr: note: not asked here, functions of the program: 'file_stands'
     [exit 1]
 $ hwucon.check rig.spec.hwucon variant.conf
-    stderr: note: not asked here, the program's own checks: 'file_stands'
+    stderr: note: not asked here, functions of the program: 'file_stands'
     [exit 0]
 $ hwucon.check --variant=OS.BSD rig.spec.hwucon variant.conf
-    variant.conf:4:17: TYPE: 'port' is an integer, >= 1, <= 65535, not 0
-    stderr: note: not asked here, the program's own checks: 'file_stands'
+    variant.conf:4:17: TYPE: 'port' is an integer: 1 <= this <= 65535, not 0
+    stderr: note: not asked here, functions of the program: 'file_stands'
     [exit 1]
 <hwut-end>

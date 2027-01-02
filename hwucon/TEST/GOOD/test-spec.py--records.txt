@@ -1,11 +1,11 @@
     words: [ "unit" ]
     spec {
-        caps      { use: [ "caps" ] }
-        write-dir { kind: [ "string" ] }
-        from      { kind: "integer", unit: "ms" }
-        env       { path { kind: "string" }, "<variable>" { kind: "string" } }
+        caps:      "Caps"
+        write-dir: "[string]"
+        from       { <this>: "integer: this > 0", <unit>: "ms" }
+        env        { <unit>: 5, path: "string", <any variable>: "string" }
     }
-    rule { caps { timeout { kind: "number", or: [ null ], unit: "s" }, memory { kind: "integer" } } }
+    rule { Caps { timeout { <this>: "number | null", <unit>: "s" }, memory: "integer" } }
     no fault
     Document(caps=Caps(timeout=5, memory=None), write_dir=('a',), from_=None, env=Env(path='p', variable={'HOME': '/h'}))
     a field per name:  ('a',), None
@@ -17,11 +17,24 @@
     'null' where admitted: None, stated at 1:8; not stated: None
     a record is not written to
     equal where the values are, wherever they stand: True
-    own words: {'rule.caps.timeout': 's', 'spec.from': 'ms'}, {}
+    own words: {'rule.Caps.timeout': 's', 'spec.from': 'ms', 'spec.env': 5}, {}
+--- classes
+    rule.Caps  Caps      timeout: int | float | None, memory: int | None
+    spec.env   Env       path: str | None, variable: dict | None
+    spec       Document  caps: Caps | None, write_dir: tuple[str, ...] | None, from_: int | None, env: Env | None
+--- what a fault carries
+    unknown  caps.time          spec.caps                  key 1:8, value 1:8
+    kind     caps.memory        rule.Caps.memory           key 1:17, value 1:25
+    kind     env.HOME           spec.env.<any variable>    key 1:38, value 1:44
+    law      from               spec.from                  key 1:49, value 1:55
 --- a text with a fault of its own is not held against the spec
     None
     rig:1:16: SYNTAX: a value is missing after ':'; nothing is written 'null'
 --- the room for faults
     rig:1:1: VOCABULARY: 'a' is no key => caps, write-dir, from, env
     rig:2:1: VOCABULARY: 'b' is no key => caps, write-dir, from, env
+--- nested without end
+    rig:1:1: TYPE: is nested too deep to be checked
+    rig:1:1: TYPE: is nested too deep to be checked
+    spec:1:1: TYPE: is nested too deep to be checked
 <hwut-end>

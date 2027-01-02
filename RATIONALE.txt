@@ -1048,46 +1048,49 @@ T-53  A SPEC SAYS WHAT A TEXT MAY HOLD, AND IS A TEXT (2027-01-02)
 PROBLEM   HWUCON read any text that follows the grammar; what may stand in it
           was every receiver's own code. hwut wrote it three times, 137
           places that refuse something, and only Python could ask them.
-DECISION  Ruled 2026-08-24 and 2026-12-29, collected in hwut's intend/86. One
-          source, shaped as the data, interpreted: 'hwucon/spec.py' walks it
-          and makes the classes of what was read. "(c) is the only option
-          for a general case": the spec is the truth, the classes come from
-          it. It is a HWUCON text (README section 19).
-          WORDS AND NAMES ARE PARTED BY SHAPE: a name of the data holds an
-          object, a word of the spec never does. hwut's own hosts file states
-          a key 'kind'; any reserved word would have met its like somewhere.
-          THE SPEC OF A SPEC is 'spec.hwucon', read by the same walk. Its
-          cross references -- a rule that is not there, an expression that
-          does not compile -- are code beside it.
-          EVERY FAULT OF A VALUE SAYS THE WHOLE OF WHAT IS ADMITTED, made from
-          the words: one sentence per value, not one per rule it breaks.
-          CONSTRAINTS, ruled 2027-01-02: "A tiny constraint language: '>, <,
-          >=, <='", and for a string 'glob' and 'regex', one text or a list,
-          a list or-ed. So a list is 'or' for a number too, and in one text
-          the comma is 'and' ('hwucon/constraint.py').
-          A RULE IS A TYPE, of a section or of one value (the latter ruled
-          2027-01-02). A section comes by 'use', which brings names; a value by
-          'kind', where it stands like a kind of the language -- and so in
-          '[ ]' too. Words beside it narrow it, they replace nothing: who reads
-          'kind: "port"' knows it is a port.
-          WHAT NEEDS CODE is 'check', one hook: a value to keep, or why not.
-          Nothing is raised.
-          THE NAMES 'VOCABULARY' AND 'TYPE' of its faults are hwut's.
-MEASURED  hwut's hosts file read through a spec, in a copy of hwut's tree at
-          4f659e0b: its 33 cases hold, every fault word for word. 121 of the
-          137 places are of a form that the words cover; the others, and
-          every value that hwut turns into an object of its own, are checks.
+DECISION  Ruled 2026-08-24, 2026-12-29 and 2027-01-02, collected in hwut's
+          intend/86. One source, shaped as the data, interpreted:
+          'hwucon/spec.py' walks it and makes the classes of what was read.
+          "(c) is the only option for a general case": the spec is the truth,
+          the classes come from it. It is a HWUCON text (README section 19).
+          ONE STRING SAYS IT ALL OF A NAME: 'kind [!] [: law] [-- text]'. The
+          kind, the law and the 'must' stand in one small language.
+          WHAT STANDS IN '< >' IS THE SPEC'S, so that no word of it is taken
+          from the texts: a text may hold 'use' and 'kind'. Two such words
+          remain: '<this>', for what is said of a section, which has no string
+          of its own, and '<any host>', for names that the author chooses.
+          A LAW SPEAKS OF 'this', never of the name it stands under: a rule
+          stands under many names, 'write-dir' is no name in a calculation,
+          and a name 'len' would be the function.
+          THE LAW'S LANGUAGE IS THAT OF hwut's CONSTRAINTS ('hwucon/law.py'),
+          with 'regex', 'unique', 'stated', 'key' and the members of a section
+          beside it, without units yet. It is meant to become the one
+          evaluator of both: two copies would drift apart. It is answered by a
+          walk of its own, never run as Python.
+          WHAT IS NOT STATED IS NOTHING TO OBJECT TO: 'this.low <= this.high'
+          does not ask for 'high'. Who wants it stated says so: '!', 'stated'.
+          A FAULT SAYS WHICH LAW, AND WHAT STOOD THERE, and carries its path
+          in the spec, so that a program can say it in words of its own.
+MEASURED  hwut's hosts file held against a spec, in a copy of hwut's tree at
+          4f659e0b: its 33 cases hold, every fault word for word, said by
+          hwut from 'what' and 'path'. 8000 specs and texts broken at random:
+          nothing raised.
 COST      No default: absence is 'None', and who uses the value holds the
-          default. A section cannot have a word and a name of one spelling;
-          'use' parts them. The validator is Python's alone; the other ports
+          default. No value is turned into an object of the program: a law
+          answers yes or no. The validator is Python's alone; the other ports
           read a spec, and 'hwucon.check' serves their programs from outside.
-GRAVEYARD Pydantic: it knows no line and column, and turns "5" into 5.
-          Generated source on the disk: a second thing to keep in step. A
-          member list under a word of its own ('keys { ... }', as JSON Schema
-          has 'properties'): one level more than the data has, everywhere. The
-          bounds as words of their own ('range', 'above', 'below'): three
-          words, and a 'null' in a pair, for what four signs say. The
-          kind as a small language in a string ("integer, 1 to 9"): a second
-          grammar, without positions. 'gone' as one list at the end: away from
-          the place it speaks of. 'use' for a value too: a list of it could
-          not be said, and 'use' would bring names here and words there.
+          A name that is itself written '<x>' cannot be described.
+GRAVEYARD Built first on the same day, and struck: a name as an object of
+          words, 'port { kind: "integer", range: [ 1, 65535 ], required: true
+          }', told from names by holding no object. 'use' and 'doc' were then
+          taken from the texts wherever a section needed both, and one value
+          needed five words. Its words 'use', 'check', 'needs', 'gone',
+          'one_of', 'or', 'short_for', 'list_of_names', 'name_regex' and the
+          texts of faults went with it: 'gone', '|', the laws and the program
+          say the same.
+          "rule:Port" in the kind: a rule cannot be called 'string', so the
+          name alone says it. '<required>', '<kind>': '!' and the string do.
+          '[ "Port" ]' as a list of HWUCON: no place for '!' and the law.
+          The own name in a law beside 'this': two ways to say one thing.
+          Pydantic: it knows no line and column, and turns "5" into 5.
+          Generated source on the disk: a second thing to keep in step.

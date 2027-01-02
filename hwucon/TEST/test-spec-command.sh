@@ -11,8 +11,8 @@
 # README section 19.
 #
 # check      a spec printed; a text that holds to it; two that do not, one of
-#            them no HWUCON; a variant that makes the difference; a check of
-#            the program, named as not asked
+#            them no HWUCON; a variant that makes the difference; a function
+#            of the program, named as not asked
 # refused    a spec with a fault; a file that is not there; no spec at all
 # ---------------------------------------------------------------------------
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -31,16 +31,16 @@ run() {         # <args...>: the call, what it says, its exit status
 
 cat > rig.spec.hwucon <<'TEXT'
 spec {
-    title { kind: "string", required: true, doc: "what the rig is" }
-    port  { kind: "integer", constraint: ">= 1, <= 65535" }
-    image { kind: "string", check: "file_stands" }
+    title: "string! -- what the rig is"
+    port:  "integer: 1 <= this <= 65535"
+    image: "string: file_stands(this)"
 }
 TEXT
 printf 'title: "probe"\nport: 22\n'  > good.conf
 printf 'port: 70000\nports: [ ]\n'   > bad.conf
 printf 'title: probe\n'              > broken.conf
 printf 'variants [ @OS [ BSD ] ]\ntitle: "probe"\nport: 22\n@OS.BSD { port: 0 }\n' > variant.conf
-printf 'spec { title { kind: "text" } }\n' > faulty.spec.hwucon
+printf 'spec { title: "text" }\n' > faulty.spec.hwucon
 
 case "$1" in
 check)

@@ -26,14 +26,14 @@ Python 3.11 or later, nothing else. The faces `hwucon.to.json`, `.toml`,
 
 ## Say what a text may hold
 
-A **spec** states it once, in HWUCON, shaped as the text it describes:
+A **spec** states it once, in HWUCON, shaped as the text it describes. One string
+says everything about a name: its kind, `!` where it must be stated, a law, and
+what it is for.
 
     spec {
-        title { kind: "string", required: true }
-        caps {
-            timeout_sec { kind: "number",  constraint: "> 0" }
-            memory_mb   { kind: "integer", constraint: "> 0" }
-        }
+        title: "string! -- what the rig is"
+        port:  "integer: 1 <= this <= 65535"
+        caps   { <this>: "section: this.low <= this.high", low: "number", high: "number" }
     }
 
 From a program, the values come in classes made from the spec, every fault at
@@ -41,16 +41,16 @@ its line and column:
 
     spec, faults = hwucon.parse_spec(open("rig.spec.hwucon"), "rig.spec.hwucon")
     rig,  faults = spec.parse(open("rig.conf"), "rig.conf")
-    rig.caps.timeout_sec          # None where the text does not state it
+    rig.caps.low                  # None where the text does not state it
 
 From the command line, for a program in any language:
 
     hwucon.check rig.spec.hwucon rig.conf
 
-    rig.conf:3:18: TYPE: 'caps.timeout_sec' is a number, > 0, not 0
+    rig.conf:2:7: TYPE: 'port' is an integer: 1 <= this <= 65535, not 70000
 
 How it works, by example: [`hwucon/README-spec.md`](https://github.com/fschaef/hwucon/blob/main/hwucon/README-spec.md). Every
-word of a spec: `hwucon/README.txt`, section 19.
+rule of a spec: `hwucon/README.txt`, section 19.
 
 The parser in another language comes with the same package, as source files:
 

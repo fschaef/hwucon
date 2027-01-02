@@ -1,56 +1,15 @@
 #  SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 #  ---------------------------------------------------------------------------
-#  THE SPEC OF A SPEC: what the text may hold that says what another text may
-#  hold (README section 19). It is a spec like any other, and its own first
-#  example: every spec is checked against this one, this one too.
-#
-#  ONE RULE PARTS THE WORDS FROM THE NAMES: a name of the data holds an
-#  object '{ }', a word of the spec never does.
+#  THE SPEC OF A SPEC (README section 19), written as any other. Every spec is
+#  held against this one, and this one against itself. 'description' is a
+#  function of the program that reads specs: 'hwucon/spec.py'.
 #  ---------------------------------------------------------------------------
 spec {
-    spec  { required: true, use: [ "entry" ], doc: "the text that is described, from its outermost level"
-            unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
-    rule  { doc: "what stands in two or more places: a section, or a value"
-            "<rule>" { use: [ "entry" ]
-                       unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" } }
-    words { kind: [ "string" ], once: true, doc: "words of the program that uses the spec: admitted everywhere, not looked into" }
+    spec:  "Section! -- the text that is described, from its outermost level"
+    rule:  "Section -- types: what stands in two or more places, a value or a section"
+    words: "[string]: unique(this) -- words of the program, without '< >', that it reads itself"
 }
-
 rule {
-    #  One name of the data: a value where it states 'kind', a section else.
-    entry {
-        "<name>"      { use: [ "entry" ]
-                        unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
-
-        #  WHAT A VALUE IS
-        kind          { kind: [ "string" ], length: 1, not_empty: true
-                        doc: "string, integer, float, number, boolean, any, or a rule; in '[ ]': a list of them, one alone is a list of one"
-                        text: "'kind' names a kind or a rule, in '[ ]' for a list of them, not <value>" }
-        or            { kind: [ "any" ],    not_empty: true, doc: "values admitted beside the kind" }
-        one_of        { kind: [ "any" ],    not_empty: true, doc: "the only values admitted" }
-        constraint    { kind: [ "string" ], not_empty: true, doc: "of a number: '>= 1, <= 9', all of it holds; of a list, one" }
-        glob          { kind: [ "string" ], not_empty: true, doc: "of a string: '*.c'; of a list, one fits" }
-        regex         { kind: [ "string" ], not_empty: true, doc: "of a string: the whole fits; of a list, one fits" }
-        not_empty     { kind: "boolean",                     doc: "a string holds more than blanks, a list an item" }
-        length        { kind: "integer", constraint: ">= 1",  doc: "how many items the list has" }
-        once          { kind: "boolean",                     doc: "no item stands twice" }
-
-        #  WHAT A SECTION IS
-        use           { kind: [ "string" ], not_empty: true, once: true, doc: "the rules, sections, whose names stand here too" }
-        short_for     { kind: "string",                      doc: "the name that a value alone, without '{ }', is the value of" }
-        list_of_names { kind: "boolean",                     doc: "a list of names reads as one empty section each" }
-        name_glob     { kind: [ "string" ], not_empty: true, doc: "of a '<name>': as 'glob', for the name" }
-        name_regex    { kind: [ "string" ], not_empty: true, doc: "of a '<name>': as 'regex', for the name" }
-        said          { kind: "string",                      doc: "how faults name this section: host '<host>'" }
-        unknown       { kind: "string",                      doc: "the fault of an unknown name in it, in place of the usual one" }
-
-        #  WHAT HOLDS AT THE PLACE
-        required      { kind: "boolean",                     doc: "not to state it is a fault" }
-        missing       { kind: "string",                      doc: "that fault, in place of the usual one" }
-        needs         { kind: [ "string" ], not_empty: true, doc: "the names that are stated beside it" }
-        gone          { kind: "string",  not_empty: true,    doc: "the name is refused; this is the remedy" }
-        check         { kind: "string",  not_empty: true,    doc: "the function of the program that has the last word" }
-        text          { kind: "string",                      doc: "the fault of a wrong value, in place of the usual one" }
-        doc           { kind: "string",                      doc: "what it is for" }
-    }
+    Section     { <any name>: "Description | Section" }
+    Description: "string: description(this) -- kind [!] [: law] [-- text]"
 }

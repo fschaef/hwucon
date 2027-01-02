@@ -1,0 +1,138 @@
+--- 1 < this <= 23 and this % 2 == 0
+    8          holds
+    9          does not hold
+    1          does not hold
+--- this < 0 or this > 100
+    -1         holds
+    50         does not hold
+    101        holds
+--- not this == 5
+    4          holds
+    5          does not hold
+--- (this + 1) * 2 - -3 >= 2 ** 3
+    1          does not hold
+    2          holds
+--- this // 2 == 3 and this / 2 == 3.5
+    7          holds
+    6          does not hold
+--- this in (1, 2, 3)
+    2          holds
+    4          does not hold
+--- this not in ['a', 'b']
+    'c'        holds
+    'a'        does not hold
+--- regex(this, 'otto|fritz')
+    'otto'     holds
+    'otto2'    does not hold
+--- regex(this, '\d+\.\d')
+    '12.5'     holds
+    '12x5'     does not hold
+--- glob(this, '*.[ch]')
+    'src/a.c'  holds
+    'a.C'      does not hold
+--- len(this) > 0 and this[0].isupper()
+    'Otto'     holds
+    'otto'     does not hold
+    ''         does not hold
+--- this[0].isupper()
+    ''         does not hold: 'this' has no [0]
+--- this.startswith('a') and this.count('b') == 2
+    'abb'      holds
+    'ab'       does not hold
+--- unique(this) and len(this) == 2
+    (1, 2)     holds
+    (1, 1)     does not hold
+--- max(this) - min(this) < 5
+    (1, 4)     holds
+    (1, 9)     does not hold
+--- hypot(3, this) == 5 and isclose(1 + sin(pi), 1)
+    4          holds
+--- this == null or this
+    None       holds
+    True       holds
+    False      does not hold
+--- key == 'name' and this == 'this'
+    'this'     holds
+--- this < 5
+    'a'        does not hold: 'a' and 5 do not compare
+--- this
+    5          does not hold: 'this' is neither true nor false
+    'a'        does not hold: 'this' is neither true nor false
+--- 1 / this > 0
+    0          does not hold: division by zero
+--- this ** 65 > 1 or 10 ** 10 ** 10 > 1
+    1          does not hold: an exponent is at most 64
+--- this * 1000000000 == 'a'
+    'a'        does not hold: 'this * 1000000000' calculates with something else than numbers
+--- what is not stated is nothing to object to
+--- spec
+    spec {
+        a { <this>: "section: this.low <= this.high and this.low > 0", low: "number", high: "number | null" }
+        b { <this>: "section: not this.x == 1", x: "integer" }
+        c { <this>: "section: stated(this.alive) or not stated(this.launch)", launch: "string", alive: "string" }
+        d { <this>: "section: this.in_.write_dir != 'x'", in { write-dir: "string" } }
+    }
+--- text
+    a { high: 1 }
+  => Document(a=A(low=None, high=1), b=None, c=None, d=None)
+--- text
+    a { low: 0 }
+  => text:1:1: TYPE: 'a' does not hold: this.low <= this.high and this.low > 0; low is 0, high is not stated
+--- text
+    a { low: 2, high: 1 }
+  => text:1:1: TYPE: 'a' does not hold: this.low <= this.high and this.low > 0; low is 2, high is 1
+--- text
+    a { low: 2, high: null }
+  => text:1:1: TYPE: 'a' does not hold: this.low <= this.high and this.low > 0; low is 2, high is null; 2 and null do not compare
+--- text
+    b { }
+  => Document(a=None, b=B(x=None), c=None, d=None)
+--- text
+    b { x: 1 }
+  => text:1:1: TYPE: 'b' does not hold: not this.x == 1; x is 1
+--- text
+    c { launch: "x" }
+  => text:1:1: TYPE: 'c' does not hold: stated(this.alive) or not stated(this.launch); alive is not stated, launch is "x"
+--- text
+    c { launch: "x", alive: "y" }
+  => Document(a=None, b=None, c=C(launch='x', alive='y'), d=None)
+--- text
+    c { }
+  => Document(a=None, b=None, c=C(launch=None, alive=None), d=None)
+--- text
+    d { }
+  => Document(a=None, b=None, c=None, d=D(in_=None))
+--- text
+    d { in { write-dir: "x" } }
+  => text:1:1: TYPE: 'd' does not hold: this.in_.write_dir != 'x'; in_.write_dir is "x"
+--- no laws
+    '1 <' is no law
+    '' is no law
+    'x < 5': 'x' is no name of a law => 'this', the value; 'key', its name; a text stands in quotes
+    'this + 1' is neither true nor false
+    '5' is neither true nor false
+    ''a'' is neither true nor false
+    '-this' is neither true nor false
+    'this < 5 km' is no law
+    'this = 5' is no law
+    '__import__('os')' calls the program: ('__import__',)
+    'this.__class__ == 1': '.__class__' is no member
+    'this.upper == 1': '.upper' is no member
+    'this.format() == 'a'': '.format()' is nothing a string can be asked => count, endswith, find, isalnum, isalpha, isdigit, islower, isspace, isupper, lower, lstrip, replace, rstrip, split, startswith, strip, upper
+    '[x for x in this] == 1': a law compares, calculates and calls, and nothing else
+    '(lambda: 1)() == 1': a function is called by its name
+    'f'{this}' == 'a'' is no law
+    'b'a' == this' is no law
+    'this if this else 1': a law compares, calculates and calls, and nothing else
+    'len == 1': 'len' is no name of a law => 'this', the value; 'key', its name; a text stands in quotes
+    'len(this, key=1) == 1': a function takes its arguments without names
+    'stated() or true': 'stated' takes one argument
+    'regex(this, '(')': '(' is no regular expression: missing ), unterminated subpattern at position 0
+    'this; this' is no law
+    'this is 5': a law compares, calculates and calls, and nothing else
+    '(this)(1) == 1': 'this' is no function
+    'this[1:2] == 'a'': a law compares, calculates and calls, and nothing else
+    '... == 1': '...' is no value of a law
+    '1j == this': '1j' is no value of a law
+    '((( ... )))' is no law
+<hwut-end>

@@ -1,97 +1,83 @@
 --- spec
     spec {
-        listen  { kind: "port", required: true }
-        forward { kind: [ "port" ], once: true }
-        pair    { kind: [ "port" ], length: 2 }
-        user    { kind: "user-port" }
-        wait    { kind: [ "delay" ] }
-        first   { kind: "delay", one_of: [ 1, 2 ] }
-        path    { kind: "path-list", length: 2 }
+        listen:  "Port!"
+        forward: "[Port]: len(this) <= 2"
+        admin:   "Port: this >= 1024"
+        low:     "Low | null"
+        wait:    "[Delay]"
+        first:   "Server"
+        backup:  "[Server]"
+        either:  "string | Server"
+        full     { <this>: "Server & Login: this.name != this.user", room: "string" }
+        tree:    "Folder"
     }
     rule {
-        user-port { kind: "port", constraint: ">= 1024" }
-        port      { kind: "integer", constraint: ">= 1, <= 65535", doc: "a TCP port" }
-        delay     { kind: "number", constraint: "> 0", or: [ null ] }
-        path-list { kind: [ "string" ], not_empty: true, once: true, glob: "/*" }
+        Port:   "integer: 1 <= this <= 65535 -- a TCP port"
+        Low:    "Port: this < 1024"
+        Delay:  "number | null: this > 0"
+        Server  { <this>: "section: this.name != 'x'", name: "string!", port: "Port" }
+        Login   { user: "string" }
+        Folder  { files: "[string]", folders: "[Folder]" }
     }
 --- text
-    listen: 22, forward: [ 80, 443 ], pair: [ 1, 2 ], user: 8080, wait: [ 1, null ], first: 2, path: [ "/a", "/b" ]
-  => Document(listen=22, forward=(80, 443), pair=(1, 2), user=8080, wait=(1, None), first=2, path=('/a', '/b'))
+    listen: 22, forward: [ 80, 443 ], admin: 8080, low: null, wait: [ 1, null ], first { name: "a", port: 1 }, backup { name: "b" }, either: "c"
+  => Document(listen=22, forward=(80, 443), admin=8080, low=None, wait=(1, None), first=Server(name='a', port=1), backup=(Server(name='b', port=None),), either='c', full=None, tree=None)
 --- text
     listen: 0
-  => text:1:9: TYPE: 'listen' is an integer, >= 1, <= 65535, not 0
+  => text:1:9: TYPE: 'listen' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
 --- text
-    listen: 1, forward: [ 80, 70000, 80 ]
-  => text:1:27: TYPE: 'forward' is an integer, >= 1, <= 65535, or a list of them, each once, not 70000
+    listen: "x"
+  => text:1:9: TYPE: 'listen' is an integer: 1 <= this <= 65535, not "x" -- a TCP port
 --- text
-    listen: 1, forward: [ 80, 80 ]
-  => text:1:27: TYPE: 'forward' is an integer, >= 1, <= 65535, or a list of them, each once; 80 stands twice
+    listen: 1, forward: [ 80, 70000, 0 ]
+  => text:1:27: TYPE: 'forward[1]' is an integer: 1 <= this <= 65535, not 70000 -- a TCP port
+  => text:1:34: TYPE: 'forward[2]' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
 --- text
-    listen: 1, pair: 5
-  => text:1:18: TYPE: 'pair' is a list of 2, each an integer, >= 1, <= 65535, not of 1
+    listen: 1, forward: [ 1, 2, 3 ]
+  => text:1:21: TYPE: 'forward' is a Port or a list of them: len(this) <= 2, not a list of 3
 --- text
-    listen: 1, user: 80
-  => text:1:18: TYPE: 'user' is an integer, >= 1, <= 65535, >= 1024, not 80
+    listen: 1, admin: 80
+  => text:1:19: TYPE: 'admin' is a Port: this >= 1024, not 80 -- a TCP port
 --- text
-    listen: 1, user: 70000
-  => text:1:18: TYPE: 'user' is an integer, >= 1, <= 65535, >= 1024, not 70000
+    listen: 1, admin: 70000
+  => text:1:19: TYPE: 'admin' is an integer: 1 <= this <= 65535, not 70000 -- a TCP port
 --- text
-    listen: 1, wait: [ 1, -1 ]
-  => text:1:23: TYPE: 'wait' is a number, > 0, or null, or a list of them, not -1
+    listen: 1, low: 2000, wait: [ 1, -1, "x" ]
+  => text:1:17: TYPE: 'low' is a Port: this < 1024, not 2000 -- a TCP port
+  => text:1:34: TYPE: 'wait[1]' is a number or null: this > 0, not -1
+  => text:1:38: TYPE: 'wait[2]' is a number or null: this > 0, not "x"
 --- text
-    listen: 1, first: 3
-  => text:1:19: TYPE: 'first' is one of: 1, 2, not 3
+    listen: 1, first { }
+  => text:1:12: VOCABULARY: 'first' states no 'name' => name: a string
 --- text
-    listen: 1, first: null
-  => text:1:19: TYPE: 'first' is one of: 1, 2, not null
+    listen: 1, first { name: "x" }
+  => text:1:12: TYPE: 'first' does not hold: this.name != 'x'; name is "x"
 --- text
-    listen: 1, path: "/a"
-  => text:1:18: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them, not of 1
+    listen: 1, backup: [ { name: "a" }, { port: 0 }, 5, { nme: "b" } ]
+  => text:1:38: VOCABULARY: 'backup[1]' states no 'name' => name: a string
+  => text:1:45: TYPE: 'backup[1].port' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
+  => text:1:50: TYPE: 'backup[2]' is a Server, not 5
+  => text:1:54: VOCABULARY: 'backup[3]' states no 'name' => name: a string
+  => text:1:55: VOCABULARY: 'backup[3].nme' is no key => name, port
 --- text
-    listen: 1, path: [ "/a", "b" ]
-  => text:1:26: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them, not "b"
+    listen: 1, either { name: 5 }
+  => text:1:27: TYPE: 'either.name' is a string, not 5
 --- text
-    listen: 1, path: [ "/a", "/a" ]
-  => text:1:26: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them; "/a" stands twice
+    listen: 1, either: 5
+  => text:1:20: TYPE: 'either' is a string or a Server, not 5
 --- text
-
-  => text:1:1: VOCABULARY: states no 'listen' => listen: an integer, >= 1, <= 65535
---- printed
-    a                        as 'port', REQUIRED
-    b                        as 'port', or a list of them
-    c                        as 'low', or 0
-
-    port:                    an integer, >= 1 -- a TCP port
-
-    low:                     as 'port', < 1024
-
-    caps:
-        a                    as 'port'
---- spec
-    spec { one { kind: "port", check: "small" }, many { kind: [ "port" ] } }
-    rule { port { kind: "integer", check: "known", text: "'<key>' takes port numbers, not <value>" } }
+    listen: 1, either: [ 1 ]
+  => text:1:20: TYPE: 'either' is a string or a Server, not a list of 1
 --- text
-    one: 5, many: [ 1, 2 ]
-  => Document(one=50, many=(10, 20))
+    listen: 1, full { name: "a", user: "b", room: "c" }
+  => Document(listen=1, forward=None, admin=None, low=None, wait=None, first=None, backup=None, either=None, full=Full(room='c', name='a', port=None, user='b'), tree=None)
 --- text
-    one: 50
-  => text:1:6: TYPE: 'one': 500 is over 100
+    listen: 1, full { name: "a", user: "a" }
+  => text:1:12: TYPE: 'full' does not hold: this.name != this.user; name is "a", user is "a"
 --- text
-    one: "x"
-  => text:1:6: TYPE: 'one' takes port numbers, not "x"
+    listen: 1, full { name: "x", user: "b" }
+  => text:1:12: TYPE: 'full' does not hold: this.name != 'x'; name is "x"
 --- text
-    many: [ 1, 13, 13, 2 ]
-  => text:1:12: TYPE: 'many': not 13
-  => text:1:16: TYPE: 'many': not 13
---- text
-    many: [ 1, "x" ]
-  => text:1:12: TYPE: 'many' takes port numbers, not "x"
---- spec
-    spec { notes { kind: "any" }, title { kind: "string" } }
---- text
-    notes { what: [ 1, "two" ], deep { er: true } }
-  => Document(notes={'what': [1, 'two'], 'deep': {'er': True}}, title=None)
---- text
-    notes: [ { a: 1 }, 2 ], title: 5
-  => text:1:32: TYPE: 'title' is a string, not 5
+    listen: 1, tree { files: "a", folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }
+  => text:1:79: VOCABULARY: 'tree.folders[1].folders.file' is no key => files, folders
 <hwut-end>

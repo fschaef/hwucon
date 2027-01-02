@@ -1,0 +1,69 @@
+--- x: "string"
+    "a"                    => 'a'
+    ""                     => ''
+    5                      'x' is a string, not 5
+    null                   'x' is a string, not null
+    [ "a" ]                'x' is a string, not a list of 1
+    { }                    'x' is a string, not a section
+--- x: "integer"
+    5                      => 5
+    0x10                   => 16
+    5.0                    'x' is an integer, not 5.0
+    true                   'x' is an integer, not true
+    "5"                    'x' is an integer, not "5"
+--- x: "float"
+    5                      => 5.0
+    5.5                    => 5.5
+    false                  'x' is a number, not false
+--- x: "number"
+    5                      => 5
+    5.5                    => 5.5
+    true                   'x' is a number, not true
+--- x: "boolean"
+    true                   => True
+    1                      'x' is true or false, not 1
+--- x: "any"
+    null                   => None
+    [ 1, "a" ]             => [1, 'a']
+    { a: 1 }               => {'a': 1}
+--- x: "[string]"
+    [ "a", "b" ]           => ('a', 'b')
+    "a"                    => ('a',)
+    [ ]                    => ()
+    [ "a", 5 ]             'x[1]' is a string, not 5
+    null                   'x' is a string or a list of them, not null
+--- x: "[any]"
+    [ 1, [ 2 ], { a: 3 } ] => (1, [2], {'a': 3})
+    { a: 1 }               => ({'a': 1},)
+--- x: "integer | 'any'"
+    7                      => 7
+    "any"                  => 'any'
+    "all"                  'x' is an integer or "any", not "all"
+--- x: "integer | 'any': 0 <= this <= 255"
+    7                      => 7
+    "any"                  => 'any'
+    300                    'x' is an integer or "any": 0 <= this <= 255, not 300
+--- x: "number | null"
+    3                      => 3
+    null                   => None
+    "x"                    'x' is a number or null, not "x"
+--- x: "string | [integer]"
+    "a"                    => 'a'
+    [ 1, 2 ]               => (1, 2)
+    5                      => (5,)
+    [ 1, "a" ]             'x[1]' is an integer, not "a"
+    [ "a" ]                'x[0]' is an integer, not "a"
+--- x: "string | integer: this != 5"
+    "a"                    => 'a'
+    4                      => 4
+    5                      'x' is a string or an integer: this != 5, not 5
+--- x: "0 | 1 | 'a|b'"
+    0                      => 0
+    1                      => 1
+    "a|b"                  => 'a|b'
+    2                      'x' is 0 or 1 or "a|b", not 2
+    false                  'x' is 0 or 1 or "a|b", not false
+--- x: "string: this != 'a: b -- c'  --  not that one"
+    "a"                    => 'a'
+    "a: b -- c"            'x' is a string: this != 'a: b -- c', not "a: b -- c" -- not that one
+<hwut-end>

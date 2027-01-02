@@ -1,12 +1,15 @@
-    hosts {
-        alpha { port: 70000, kind: "can", provides: "gcc", caps { timeout: 5 } }
-    }
+    listen: 80, forward: [ 80, 70000 ]
+    caps { low: 5, high: 2 }
+    hosts { alpha { prt: 22, exit: "all" } }
     login: "me"
 --- its faults
-    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string
-    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, >= 1, <= 65535, not 70000
-    rig.conf:2:32: TYPE: 'hosts.alpha.kind' is one of: "ssh", "serial", not "can"
-    rig.conf:2:63: VOCABULARY: 'hosts.alpha.caps.timeout' is no key => timeout_sec, memory_mb
-    rig.conf:4:1: VOCABULARY: 'login' is 'hosts' now => hosts { <name> { } }
+    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string -- what the rig is
+    rig.conf:1:9: TYPE: 'listen' is a Port: this >= 1024, not 80 -- a TCP port
+    rig.conf:1:28: TYPE: 'forward[1]' is an integer: 1 <= this <= 65535, not 70000 -- a TCP port
+    rig.conf:2:1: TYPE: 'caps' does not hold: this.low <= this.high; low is 5, high is 2
+    rig.conf:3:9: VOCABULARY: 'hosts.alpha' states no 'port' => port: a Port, an integer: 1 <= this <= 65535 -- a TCP port
+    rig.conf:3:17: VOCABULARY: 'hosts.alpha.prt' is no key => port, exit
+    rig.conf:3:32: TYPE: 'hosts.alpha.exit' is an integer or "any", not "all"
+    rig.conf:4:1: VOCABULARY: 'login' is gone -- write 'hosts { <name> { } }'
 --- as the README claims them: True
 <hwut-end>

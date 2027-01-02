@@ -1,186 +1,151 @@
 --- text
 
-  => spec:1:1: VOCABULARY: states no 'spec' => spec { ... }
-  => no spec
+  => spec:1:1: VOCABULARY: states no 'spec' => spec: a Section -- the text that is described, from its outermost level
 --- text
     spec: 5
-  => spec:1:7: TYPE: 'spec' is a section: spec { ... }
-  => no spec
+  => spec:1:7: TYPE: 'spec' is a Section, not 5 -- the text that is described, from its outermost level
 --- text
-    spec { a { kind: "strng" } }
-  => spec:1:18: TYPE: "strng" is no kind => string, integer, float, number, boolean, any
-  => no spec
---- text
-    spec { a { kind: [ "string", "integer" ] } }
-  => spec:1:18: TYPE: 'kind' names a kind or a rule, in '[ ]' for a list of them, not a list
-  => no spec
---- text
-    spec { a { kind: "string", requird: true } }
-  => spec:1:28: VOCABULARY: 'requird' is no word of a spec => kind, or, one_of, constraint, glob, regex, not_empty, length, once, use, short_for, list_of_names, name_glob, name_regex, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: requird { ... }
-  => no spec
---- text
-    spec { a { kind: "string", required: "yes" } }
-  => spec:1:38: TYPE: 'spec.a.required' is true or false, not "yes"
-  => no spec
---- text
-    spec { a: "string" }
-  => spec:1:8: VOCABULARY: 'a' is no word of a spec => kind, or, one_of, constraint, glob, regex, not_empty, length, once, use, short_for, list_of_names, name_glob, name_regex, said, unknown, required, missing, needs, gone, check, text, doc, <name>; a name of the data holds an object: a { ... }
-  => no spec
---- text
-    spec { a { kind: "string", b { kind: "string" } } }
-  => spec:1:28: VOCABULARY: 'b' stands in a value, 'a' states 'kind' => a section has names, a value has 'kind'
-  => no spec
---- text
-    spec { a { kind: "string", constraint: "> 1" } }
-  => spec:1:28: VOCABULARY: 'constraint' says something of a number
-  => no spec
---- text
-    spec { a { kind: "integer", glob: "x", regex: "x" } }
-  => spec:1:29: VOCABULARY: 'glob' says something of a string
-  => spec:1:40: VOCABULARY: 'regex' says something of a string
-  => no spec
---- text
-    spec { a { kind: "integer", once: true } }
-  => spec:1:29: VOCABULARY: 'once' says something of a list, 'kind: [ ... ]'
-  => no spec
---- text
-    spec { a { constraint: "> 1" } }
-  => spec:1:12: VOCABULARY: 'constraint' says something of a value, and no 'kind' stands beside it
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "> 5, < 3" } }
-  => spec:1:29: TYPE: no number fulfils '> 5, < 3'
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "> 5, <= 5" } }
-  => spec:1:29: TYPE: no number fulfils '> 5, <= 5'
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: [ "> 5", "5" ] } }
-  => spec:1:29: TYPE: '5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "= 5" } }
-  => spec:1:29: TYPE: '= 5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "=> 5" } }
-  => spec:1:29: TYPE: '=> 5' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "> 5," } }
-  => spec:1:29: TYPE: '' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "> x" } }
-  => spec:1:29: TYPE: '> x' is no comparison => ">= 1", "> 0, < 1"; the operators are >, <, >=, <=
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: "" } }
-  => spec:1:41: TYPE: 'spec.a.constraint' is a string or a list of them, not empty, not ""
-  => no spec
---- text
-    spec { a { kind: "integer", constraint: 5 } }
-  => spec:1:41: TYPE: 'spec.a.constraint' is a string or a list of them, not empty, not 5
-  => no spec
---- text
-    spec { a { kind: "integer", one_of: [ "x" ] } }
-  => spec:1:29: TYPE: 'one_of' admits "x", and 'kind' does not
-  => no spec
---- text
-    spec { a { kind: "string", regex: [ "a", "(" ] } }
-  => spec:1:28: TYPE: '(' is no regular expression: missing ), unterminated subpattern at position 0
-  => no spec
---- text
-    spec { a { kind: "string", name_glob: "a*" } }
-  => spec:1:28: VOCABULARY: 'name_glob' says something of a name that the author chooses, '<name>'
-  => no spec
---- text
-    spec { a { use: [ "nope" ] } }
-  => spec:1:12: VOCABULARY: 'nope' is no rule => rule { nope { } }
-  => no spec
---- text
-    spec { a { use: [ "port" ] } }
-    rule { port { kind: "integer" } }
-  => spec:1:12: TYPE: 'port' is a value => kind: "port"
-  => no spec
---- text
-    spec { a { kind: "caps" } }
-    rule { caps { x { kind: "string" } } }
-  => spec:1:18: TYPE: 'caps' is a section => use: [ "caps" ]
-  => no spec
---- text
-    spec { a { kind: "prt" } }
-    rule { port { kind: "integer" }, caps { } }
-  => spec:1:18: TYPE: "prt" is no kind => string, integer, float, number, boolean, any, port
-  => no spec
---- text
-    spec { a { kind: "b" } }
-    rule { b { kind: "c" }, c { kind: "b" }, d { kind: "d" } }
-  => spec:2:18: TYPE: 'b' is of its own kind
-  => spec:2:52: TYPE: 'd' is of its own kind
-  => no spec
---- text
-    spec { a { kind: [ "names" ] } }
-    rule { names { kind: [ "string" ] } }
-  => spec:1:18: TYPE: 'names' is a list already: a list of lists is no kind
-  => no spec
---- text
-    spec { a { kind: "port", glob: "x", one_of: [ 5, "x", 0 ] } }
-    rule { port { kind: "integer", constraint: "> 0" } }
-  => spec:1:26: VOCABULARY: 'glob' says something of a string
-  => spec:1:37: TYPE: 'one_of' admits "x", and 'kind' does not
-  => spec:1:37: TYPE: 'one_of' admits 0, and 'kind' does not
-  => no spec
---- text
-    rule { string { kind: "integer" }, port { kind: "integer", required: true } }
-    spec { }
-  => spec:1:8: VOCABULARY: 'string' is a kind of its own => another name for the rule
-  => spec:1:60: VOCABULARY: 'required' says something of one place => state it where the name stands
-  => no spec
---- text
-    spec { a { use: [ "r" ] } }
-    rule { r { use: [ "r" ] } }
-  => spec:2:8: TYPE: 'rule.r' uses itself
-  => no spec
---- text
-    spec { use: [ "r", "s" ] }
-    rule { r { x { kind: "string" } }, s { x { kind: "string" } } }
-  => spec:1:1: VOCABULARY: 'x' stands twice: 'use' brings it again
-  => no spec
---- text
-    spec { use: [ "r" ] }
-    rule { r { required: true } }
-  => spec:2:12: VOCABULARY: 'required' says something of one place => state it where the name stands
-  => no spec
---- text
-    spec { "<a>" { kind: "string" }, "<b>" { kind: "string" } }
-  => spec:1:34: VOCABULARY: '<a>' and '<b>': a section has one free name
-  => no spec
---- text
-    spec { a { short_for: "x", y { kind: "string" } } }
-  => spec:1:12: VOCABULARY: 'x' is no name of this section
-  => no spec
---- text
-    spec { a { list_of_names: true, y { kind: "string" } } }
-  => spec:1:12: TYPE: a list names sections: one '<name>' stands in it and nothing else
-  => no spec
---- text
-    spec { a { kind: "string", needs: [ "b" ] } }
-  => spec:1:28: VOCABULARY: 'b' is no name beside 'a'
-  => no spec
---- text
-    spec { a-b { kind: "string" }, a_b { kind: "string" } }
-  => spec:1:1: TYPE: 'a-b' and 'a_b' would be one field, 'a_b'
-  => no spec
---- text
-    rule { r { } }
     specs { }
-  => spec:1:1: VOCABULARY: states no 'spec' => spec { ... }
-  => spec:2:1: VOCABULARY: 'specs' is no key => spec, rule, words
-  => no spec
+  => spec:1:1: VOCABULARY: 'specs' is no key => spec, rule, words
+  => spec:1:1: VOCABULARY: states no 'spec' => spec: a Section -- the text that is described, from its outermost level
 --- text
-    spec { a { kind: } }
-  => spec:1:17: SYNTAX: a value is missing after ':'; nothing is written 'null'
-  => no spec
+    spec { a: 5 }
+  => spec:1:11: TYPE: 'spec.a' is a Description or a Section, not 5
+--- text
+    spec { a: [ "string" ] }
+  => spec:1:11: TYPE: 'spec.a' is a Description or a Section, not a list of 1
+--- text
+    spec { a: "strng" }
+  => spec:1:11: TYPE: 'strng' is no kind => string, integer, float, number, boolean, any
+--- text
+    spec { a: "string, integer" }
+  => spec:1:11: TYPE: 'spec.a': 'string, integer' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "" }
+  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "[string" }
+  => spec:1:11: TYPE: 'spec.a': '[string' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "[[string]]" }
+  => spec:1:11: TYPE: 'spec.a': '[[string]]' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "string |" }
+  => spec:1:11: TYPE: 'spec.a': '' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "string!!" }
+  => spec:1:11: TYPE: 'spec.a': 'string!' is no kind => string, integer, float, number, boolean, any, a rule, a value as 'any' or null; '[string]' is a list, 'integer | null' one or the other
+--- text
+    spec { a: "string --" }
+  => spec:1:11: TYPE: 'spec.a': behind '--' stands a text
+--- text
+    spec { a: "string:" }
+  => spec:1:11: TYPE: 'spec.a': '' is no law
+--- text
+    spec { a: "integer: 1 <" }
+  => spec:1:11: TYPE: 'spec.a': '1 <' is no law
+--- text
+    spec { a: "integer: a < 5" }
+  => spec:1:11: TYPE: 'spec.a': 'a < 5': 'a' is no name of a law => 'this', the value; 'key', its name; a text stands in quotes
+--- text
+    spec { a: "string: exists(this)" }
+  => spec:1:11: VOCABULARY: 'exists': no such function => hand it in with 'function_db'
+--- text
+    spec { a: "gone" }
+  => spec:1:11: TYPE: 'spec.a': a name that is gone says what to write => "gone -- <text>"
+--- text
+    spec { a: "gone! -- x" }
+  => spec:1:11: TYPE: 'spec.a': a name that is gone says what to write => "gone -- <text>"
+--- text
+    spec { a: "gone | string -- x" }
+  => spec:1:11: TYPE: 'spec.a': a name that is gone says what to write => "gone -- <text>"
+--- text
+    spec { a: "section" }
+  => spec:1:11: VOCABULARY: 'section' stands in '<this>', beside the names of the section
+--- text
+    spec { a: "A & B" }
+    rule { A { }, B { } }
+  => spec:1:11: VOCABULARY: '&' joins names, in '<this>' => a rule { <this>: "A & B" }
+--- text
+    spec { <knid>: "string" }
+  => spec:1:16: VOCABULARY: '<knid>' is no word of a spec => <this>, <any name>
+--- text
+    spec { <this>: "section", <unit>: "s" }
+  => spec:1:35: VOCABULARY: '<unit>' is no word of a spec => <this>, <any name>
+--- text
+    spec { a { <this>: "section: this.hig > 1", low: "number" } }
+  => spec:1:20: VOCABULARY: 'this.hig': no such name => low
+--- text
+    spec { a { <this>: "section: this.b.c > 1", b { d: "number" } } }
+  => spec:1:20: VOCABULARY: 'this.b.c': no such name => d
+--- text
+    spec { a: "A: this.y > 1" }
+    rule { A { x: "string" } }
+  => spec:1:11: VOCABULARY: 'this.y': no such name => x
+--- text
+    spec { a { <this>: "string", low: "number" } }
+  => spec:1:20: VOCABULARY: a section with names of its own is a 'section', or takes those of rules => "section", "Caps & Login"
+--- text
+    spec { a { <this>: "[A]", low: "number" } }
+    rule { A { } }
+  => spec:1:20: VOCABULARY: a section with names of its own is a 'section', or takes those of rules => "section", "Caps & Login"
+--- text
+    spec { a { <this>: "Nope", low: "number" } }
+  => spec:1:20: TYPE: 'Nope' is no kind => string, integer, float, number, boolean, any
+--- text
+    spec { a { <this>: "section | string", low: "number" } }
+  => spec:1:20: TYPE: 'spec.a.<this>': 'section' stands alone: names in '{ }' are its own
+--- text
+    spec { a { <this>: 5, b: "string" } }
+  => spec:1:20: TYPE: 'spec.a.<this>' is a Description or a Section, not 5
+--- text
+    spec { a { <this> { }, b: "string" } }
+  => spec:1:12: VOCABULARY: '<this>' is described by a string
+--- text
+    spec { a { <this>: "A", y: "string" } }
+    rule { A: "string" }
+  => spec:1:20: VOCABULARY: 'A' is a value, it has no names to take
+--- text
+    spec { a { <this>: "A & B" } }
+    rule { A { x: "string" }, B { x: "string" } }
+  => spec:1:20: VOCABULARY: 'x' stands twice: 'rule.B' brings it again
+--- text
+    spec { <any a>: "string", <any b>: "string" }
+  => spec:1:36: VOCABULARY: '<any a>' and '<any b>': a section has one free name
+--- text
+    spec { a-b: "string", a_b: "string" }
+  => spec:1:1: VOCABULARY: 'a-b' and 'a_b' would be one field, 'a_b'
+--- text
+    spec { a: "A" }
+    rule { A: "B", B: "A" }
+  => spec:2:11: VOCABULARY: 'rule.A' is made of itself
+  => spec:2:19: VOCABULARY: 'rule.B' is made of itself
+--- text
+    spec { a: "A" }
+    rule { A: "[A]" }
+  => spec:2:11: VOCABULARY: 'rule.A' is made of itself
+--- text
+    spec { a: "A" }
+    rule { A { <this>: "A", x: "string" } }
+  => spec:2:20: VOCABULARY: 'rule.A' takes its own names
+--- text
+    spec { a: "A" }
+    rule { A: "string!" }
+  => spec:2:11: VOCABULARY: 'A': '!' and 'gone' belong to one place => say it where the rule is used
+--- text
+    spec { a: "A" }
+    rule { A: "gone -- x" }
+  => spec:2:11: VOCABULARY: 'A': '!' and 'gone' belong to one place => say it where the rule is used
+--- text
+    spec { a: "integer" }
+    rule { integer: "string", "a b": "string" }
+  => spec:2:17: VOCABULARY: 'integer' is a kind of its own => another name for the rule
+  => spec:2:34: VOCABULARY: 'a b': a rule is named with letters, digits, '_' and '-'
+--- text
+    spec { a: "A | b" }
+    rule { A { x: "string" } }
+  => spec:1:11: TYPE: 'b' is no kind => string, integer, float, number, boolean, any, A
+--- text
+    spec { a: }
+  => spec:1:10: SYNTAX: a value is missing after ':'; nothing is written 'null'
 <hwut-end>

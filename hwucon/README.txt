@@ -1305,188 +1305,220 @@ The work per row is constant.
 19 A SPEC: WHAT A TEXT MAY HOLD, SAID IN A TEXT
 ______________________________________________________________________________
 
-Whoever reads a configuration knows which keys it may state and what each
+Whoever reads a configuration knows which names it may state and what each
 holds. Written as code, that knowledge stands in many places and serves one
-program. A SPEC states it once, as HWUCON. It is THE ONE SOURCE (ruled
-2026-12-29): the checks walk it, the classes of what was read are made from
-it, and a person or an editor reads it. By example, for whoever writes his
-first: 'README-spec.md'; here stands every rule.
+program. A SPEC states it once, as HWUCON, shaped as the text it describes. It
+is THE ONE SOURCE (ruled 2026-12-29): the checks walk it, the classes of what
+was read are made from it, and a person reads it. By example, for whoever
+writes his first: 'README-spec.md'; here stands every rule.
 
-    caps {
-        timeout_sec { kind: "number",  constraint: "> 0", doc: "wall clock, in seconds" }
-        memory_mb   { kind: "integer", constraint: "> 0" }
-    }
-
-It is shaped as the text it describes: the name in the margin, sections in
-braces. The example whole -- a spec, and a text with faults:
+A spec:
 
     spec {
-        title { kind: "string", required: true, doc: "what the rig is" }
-        caps  { use: [ "caps" ] }
-        hosts {
-            "<host>" {
-                port     { kind: "integer", constraint: ">= 1, <= 65535" }
-                kind     { kind: "string", one_of: [ "ssh", "serial" ] }
-                provides { kind: [ "string" ], once: true }
-                caps     { use: [ "caps" ] }
-            }
-        }
-        login { gone: "'login' is 'hosts' now => hosts { <name> { } }" }
+        title:   "string! -- what the rig is"
+        listen:  "Port: this >= 1024"
+        forward: "[Port]: len(this) <= 3"
+        caps     { <this>: "section: this.low <= this.high", low: "number", high: "number" }
+        hosts    { <any host> { port: "Port!", exit: "integer | 'any'" } }
+        login:   "gone -- write 'hosts { <name> { } }'"
     }
     rule {
-        caps {
-            timeout_sec { kind: "number",  constraint: "> 0", doc: "wall clock, in seconds" }
-            memory_mb   { kind: "integer", constraint: "> 0" }
-        }
+        Port: "integer: 1 <= this <= 65535 -- a TCP port"
     }
 
-    hosts {
-        alpha { port: 70000, kind: "can", provides: "gcc", caps { timeout: 5 } }
-    }
+A text:
+
+    listen: 80, forward: [ 80, 70000 ]
+    caps { low: 5, high: 2 }
+    hosts { alpha { prt: 22, exit: "all" } }
     login: "me"
 
-It reads to
+Its faults:
 
-    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string
-    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, >= 1, <= 65535, not 70000
-    rig.conf:2:32: TYPE: 'hosts.alpha.kind' is one of: "ssh", "serial", not "can"
-    rig.conf:2:63: VOCABULARY: 'hosts.alpha.caps.timeout' is no key => timeout_sec, memory_mb
-    rig.conf:4:1: VOCABULARY: 'login' is 'hosts' now => hosts { <name> { } }
+    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string -- what the rig is
+    rig.conf:1:9: TYPE: 'listen' is a Port: this >= 1024, not 80 -- a TCP port
+    rig.conf:1:28: TYPE: 'forward[1]' is an integer: 1 <= this <= 65535, not 70000 -- a TCP port
+    rig.conf:2:1: TYPE: 'caps' does not hold: this.low <= this.high; low is 5, high is 2
+    rig.conf:3:9: VOCABULARY: 'hosts.alpha' states no 'port' => port: a Port, an integer: 1 <= this <= 65535 -- a TCP port
+    rig.conf:3:17: VOCABULARY: 'hosts.alpha.prt' is no key => port, exit
+    rig.conf:3:32: TYPE: 'hosts.alpha.exit' is an integer or "any", not "all"
+    rig.conf:4:1: VOCABULARY: 'login' is gone -- write 'hosts { <name> { } }'
 
-H-92 THE WORDS OF THE SPEC AND THE NAMES OF THE DATA ARE PARTED BY SHAPE: a
-     name of the data holds an object '{ }', a word of the spec never does.
-     So every name can be described, one that is spelt as a word too: 'kind'
-     above is both. A section can have the word and the name of one spelling
-     no more than any object states a key twice (H-8): the names then go
-     into a rule, and the word stands beside 'use'.
-     shown by: spec 'names'
+H-92 WHAT STANDS IN '< >' IS THE SPEC'S, EVERY OTHER NAME IS THE TEXT'S (ruled
+     2027-01-02). So no word of the spec is taken from the texts: a text may
+     hold 'kind', 'use', 'rule', whatever. There are two:
 
-H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
+         <this>         what is said of the section it stands in      H-96
+         <any host>     a name that the author of the text chooses    H-96
 
-     of a value      kind           "string" "integer" "float" "number"
-                                    "boolean" "any"; in '[ ]': a list of them.
-                                    'float' takes an integer and makes it a
-                                    float, 'number' keeps what stands there
-                                    Or a rule that is a value: H-95
-                     or             [ ... ] values admitted beside the kind:
-                                    or: [ "any" ], or: [ null ]
-                     one_of         [ ... ] the only values admitted
-                     constraint     of a number       H-101
-                     glob, regex    of a string       H-101
-                     not_empty      more than blanks; for a list, an item
-     of a list       length, once   so many items; none twice. The words
-                                    above hold for each item, 'or' for the
-                                    whole
-     of a section    use            [ ... ] sections whose names stand here too
-                     short_for      a value without '{ }' is the value of this
-                                    name: 'deploy: "x"', deploy { flash: "x" }
-                     list_of_names  '[ "a", "b" ]' reads as 'a { }, b { }'
-                     said           how faults name it: "host '<host>'"
-                     unknown        the fault of an unknown name in it
-     at any place    required       not to state it is a fault
-                     needs          [ ... ] what is stated beside it
-                     gone           the name is refused; this is the remedy
-                     check          H-97
-                     text, missing  the fault, in place of the usual one
-                     doc            what it is for
-                     name_glob,     of a '<name>': as 'glob' and 'regex', for
-                     name_regex     the name itself
+     and those of the program (H-100). A name that is itself written '<x>' is
+     the one thing that no spec describes.
+     shown by: spec 'sections', 'faulty'
 
-     In the texts of faults '<key>', '<value>', '<keys>' and the free names
-     around ('<host>') are put in.
-     shown by: spec 'values', 'sections'
+H-93 ONE STRING SAYS IT ALL OF A NAME:
 
-H-94 A NAME THAT THE AUTHOR CHOOSES IS WRITTEN '"<host>"': any number of
-     them, each holding what stands there. One per section; the names it
-     states go before it.
-     shown by: spec 'sections', 'names'
+         description = kind [ "!" ] [ ":" law ] [ "--" text ]
 
-H-95 A RULE IS A TYPE: WHAT STANDS IN TWO OR MORE PLACES. One that stands in
-     one place is written in its place. It is a section or a value (the
-     latter ruled 2027-01-02), and is named accordingly:
+     !          the name must be stated; without it, it may
+     law        what the value fulfils besides                        H-95
+     text       what it is for; faults carry it. A blank stands on both sides
+                of '--'
 
-         caps { timeout_sec { kind: "number" } }      limits { use: [ "caps" ] }
-         port { kind: "integer", constraint: ">= 1" } listen { kind: "port" }
+     What stands in quotes parts nothing: "string: this != 'a: b -- c'".
+     shown by: spec 'kinds', 'faulty'
 
-     'use' brings the NAMES of one or more sections, beside which a section
-     states its own. A section may hold itself, in one of its names: a tree
-     of any depth.
-     'kind' takes ONE value, in '[ ]' a list of them. WORDS BESIDE IT NARROW:
-     the value is what the rule admits, and fulfils these too. So it may be a
-     rule itself: 'user-port { kind: "port", constraint: ">= 1024" }'. What a
-     rule admits with 'or' is admitted, but where 'one_of' names all there
-     are. Its check is asked first, of each item where it is a list's; its
-     'text' stands where the place states none. A rule that is a list makes a
-     list; a list of lists is no kind.
-     shown by: spec 'rules', 'types'
+H-94 THE KIND:
 
-H-96 WHAT IS READ COMES IN CLASSES MADE FROM THE SPEC, frozen, as the program
+         kind        = alternative { "|" alternative }
+         alternative = name | "[" name "]" | value
+         name        = "string" | "integer" | "float" | "number" | "boolean"
+                     | "any" | <a rule>
+         value       = "'" characters "'" | <a number> | "null" | "true" | "false"
+
+     integer      12, 0x10; not 12.0
+     float        a number, made a float: 3 is 3.0
+     number       an integer or a float, as it stands
+     any          whatever stands there, unseen: a free region
+     [Port]       a list, each item a Port. ONE ALONE IS A LIST OF ONE
+     integer | 'any'      one or the other. The first alternative that fits
+                  is taken. A value that is named is admitted as it is: no
+                  law is asked of it
+     gone         "gone -- <text>", alone: the name is refused, and the text
+                  says what to write
+
+     'integer', 'float', 'number' never take true or false.
+     shown by: spec 'kinds'
+
+H-95 THE LAW IS A SMALL LANGUAGE OF YES AND NO (ruled 2027-01-02):
+
+         law      = and { "or" and }
+         and      = not { "and" not }
+         not      = [ "not" ] relation
+         relation = sum { ( "<" | "<=" | ">" | ">=" | "==" | "!=" | "in"
+                          | "not in" ) sum }
+         sum      = product { ( "+" | "-" ) product }
+         product  = sign { ( "*" | "/" | "//" | "%" ) sign }
+         sign     = [ "+" | "-" ] power
+         power    = member [ "**" sign ]
+         member   = atom { "." name | "[" law "]" | "." method "(" [ list ] ")" }
+         atom     = number | string | "this" | "key" | constant
+                  | function "(" [ list ] ")" | "(" law ")"
+                  | "(" list "," ")" | "[" list "]"
+         list     = law { "," law }
+
+     this         the value; of a list, the whole list; of a section, the
+                  section, its names behind a dot: 'this.caps.low'. A name is
+                  spelt as the field that holds it: 'this.write_dir'
+     key          the name it stands under, a string: 'regex(key, '[a-z]+')'
+     constant     null true false pi e tau inf nan
+     string       in '...' or "...", as it stands: no backslash escapes
+     1 < this <= 23      holds where both do
+
+     of texts     regex(text, pattern)  the whole text fits it
+                  glob(text, pattern)   '*' any characters, '?' one, '[abc]'
+                                        one of them, '[!abc]' none of them;
+                                        case counts, '/' is like any other
+     of lists     unique(list)          none stands twice
+     of all       stated(this.x)        the text states it
+                  len abs min max sum round int float str bool ord chr all any
+                  sorted
+     maths        sin cos tan asin acos atan atan2 sinh cosh tanh exp log log2
+                  log10 sqrt pow floor ceil trunc fabs fmod copysign degrees
+                  radians hypot gcd factorial isfinite isinf isnan isclose
+     methods      of a string: startswith endswith lower upper strip lstrip
+                  rstrip count find replace split isdigit isalpha isalnum
+                  isspace isupper islower
+
+     and the functions of the program (H-99).
+
+     WHAT IS NOT STATED IS NOTHING TO OBJECT TO: 'this.low <= this.high' holds
+     where one of them is missing. 'stated' asks for it: who states 'launch'
+     states 'alive' is 'stated(this.alive) or not stated(this.launch)'.
+     A LAW THAT CANNOT BE ANSWERED DOES NOT HOLD, and says why: a text beside
+     '<' and a number. Nothing of a law is run as a program: it compares,
+     calculates, calls what stands above, and no more. An exponent is at most
+     64.
+     shown by: spec 'laws'
+
+H-96 A SECTION IS WRITTEN '{ }' AND HOLDS NAMES, to any depth. It admits those
+     that it states and no other.
+
+     <any host>   beside them, any number of names that the author chooses,
+                  each of this description. One per section; a stated name
+                  goes before it. 'host' names them to the program
+     <this>       a description of the section itself: "section!", "section:
+                  this.low <= this.high". In place of 'section' a rule, or
+                  several joined by '&', whose names stand here too:
+                  { <this>: "Caps & Login", title: "string" }. Their laws
+                  hold here as well
+
+     shown by: spec 'sections'
+
+H-97 A RULE IS A TYPE: what stands in two or more places, a value or a section.
+
+         rule {
+             Port:  "integer: 1 <= this <= 65535"
+             Low:   "Port: this < 1024"
+             Folder { files: "[string]", folders: "[Folder]" }
+         }
+
+     Its name stands where a kind does. WHAT IS SAID BESIDE IT NARROWS: 'Low'
+     is a Port, and less than 1024; nothing replaces what the rule says. A
+     section may hold itself, as 'Folder' does; a value is not made of itself.
+     '!' and 'gone' belong to one place and stand there. What stands in one
+     place only needs no rule.
+     shown by: spec 'types', 'faulty'
+
+H-98 WHAT IS READ COMES IN CLASSES MADE FROM THE SPEC, frozen, as the program
      starts; nothing is written to the disk. One class per section, one per
-     rule wherever it stands; free names alone are a dict. WHAT IS NOT STATED
-     IS 'None': a spec knows no default, who uses the value holds that.
+     rule wherever it stands; free names alone are a dict, a list is a tuple.
+     WHAT IS NOT STATED IS 'None': a spec knows no default, who uses the value
+     holds that.
 
          spec, fault_list = hwucon.parse_spec(text, "rig.spec.hwucon")
          rig,  fault_list = spec.parse(text, "rig.conf")
-         rig.hosts["alpha"].caps.timeout_sec
+         rig.hosts["alpha"].port
          hwucon.place_of(rig.hosts["alpha"], "port")     # a Position, or None
 
      A field is the name, what Python cannot spell made '_': 'write-dir' is
      'write_dir', 'from' is 'from_'. METHODS OF THE PROGRAM come by 'base_db',
      the place of a section in the spec -> the class to derive from:
-     { "rule.caps": Caps }. The classes stand in 'spec.class_db'.
-     shown by: spec 'records'
+     { "rule.Caps": Caps }. The classes stand in 'spec.class_db'.
 
-H-97 WHAT NO SPEC CAN SAY IS A FUNCTION OF THE PROGRAM, named with 'check' and
-     handed in with 'check_db': that a file stands, that an expression
-     compiles. It answers the value to keep, or why not:
+     A FAULT carries, beside its text, what a program needs to say it in words
+     of its own: 'what' -- "unknown", "missing", "gone", "kind", "law" --,
+     'path' -- ("hosts", "alpha", "port") -- and 'place', the same in the
+     spec: 'spec.hosts.<any host>.port'.
 
-         def file_stands(value, place):
-             if os.path.isfile(value): return value, None
-             return None, "'%s': no such file" % value
-
-     Of a section it is asked with the record, once nothing in it has a
-     fault. A check that nobody hands in is a fault of the spec: nothing is
-     passed over in silence.
-     shown by: spec 'checks'
-
-H-98 THE PROGRAM'S OWN WORDS. 'words: [ "unit" ]' beside 'spec' admits them at
-     every name; the spec does not look into them, 'spec.own("unit")' gives
-     them by their place.
-     shown by: spec 'records'
-
-H-99 A SPEC IS HELD AGAINST A SPEC: 'hwucon/spec.hwucon' says what a spec may
-     hold, in the same words, and holds to itself. A spec with a fault checks
-     nothing.
-     shown by: spec 'itself', 'faulty', 'mutated'
-
-H-100 A TEXT THAT DOES NOT PARSE IS NOT HELD AGAINST THE SPEC: what is absent
+     A TEXT THAT DOES NOT PARSE IS NOT HELD AGAINST THE SPEC: what is absent
      may be what the fault took away (H-49). One that parses gives every
-     fault, in the order of the text, and what reads without one.
+     fault, in the order of the text, and what reads without one. The law of
+     a section is asked where nothing in it has a fault.
      shown by: spec 'records'
 
-H-101 WHAT A VALUE OF ITS KIND MUST FULFIL BESIDES (ruled 2027-01-02):
+H-99 WHAT NO LAW CAN SAY IS A FUNCTION OF THE PROGRAM, called as any other and
+     handed in with 'function_db': "string: exists(this)". It answers as the
+     law uses it. Where it stands as a yes or no, a text is a 'no', and the
+     text is the fault:
 
-     of a number     constraint     "> 0"   ">= 1, <= 65535"
-     of a string     glob           "*.c"
-                     regex          "[a-z]+[0-9]*"
+         def exists(path):
+             return os.path.isfile(path) or "'%s': no such file" % path
 
-     A LIST IS 'OR', for all three: one of them is enough.
+     One that nobody hands in is a fault of the spec: nothing is passed over
+     in silence.
+     shown by: spec 'functions'
 
-         file { kind: "string",  glob: [ "*.c", "*.h" ] }
-         exit { kind: "integer", constraint: [ ">= 0, <= 2", ">= 64, <= 78" ] }
+H-100 WORDS OF THE PROGRAM. 'words: [ "sets" ]' beside 'spec' admits '<sets>'
+     everywhere; the spec does not look into it, 'spec.own("sets")' gives what
+     stands there, by its place. A value makes room for it as a section does:
 
-     The language of 'constraint' is this, whole -- in one text all of it
-     holds, and '=' is no operator: 'one_of' names values.
+         timeout_sec { <this>: "number: this > 0", <sets>: "Caps.timeout" }
 
-         constraint = comparison { "," comparison }
-         comparison = ( ">" | "<" | ">=" | "<=" ) number
+     shown by: spec 'records'
 
-     A glob and a regular expression take the WHOLE string. '*' in a glob is
-     any characters, '?' one, '[abc]' one of them, '[!abc]' one that is none
-     of them; case counts on every system, '/' is a character like any other.
-     A constraint that is none, and one that no number fulfils ("> 5, < 3"),
-     is a fault of the spec.
-     shown by: spec 'values', 'faulty'
+H-101 A SPEC IS HELD AGAINST A SPEC: 'hwucon/spec.hwucon' says what a spec may
+     hold, and holds to itself. A spec with a fault checks nothing.
+     shown by: spec 'itself', 'faulty', 'mutated'
 
 FROM THE COMMAND LINE, for a program in any language:
 
@@ -1495,4 +1527,4 @@ FROM THE COMMAND LINE, for a program in any language:
      shown by: spec-command 'check'
 
 The validator is the reference's alone (Python). A spec is HWUCON: each of
-the other implementations reads it.
+the other implementations reads it. UNITS are not here yet ('speed > 3 km/s').

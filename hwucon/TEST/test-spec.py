@@ -3,39 +3,37 @@
 #
 # @hwut {
 #     title:   "A spec: what a text may hold, said in a text, and a text held against it"
-#     choices: ["guide", "readme", "itself", "values", "sections", "names", "rules", "types",
-#               "records", "checks", "faulty", "mutated"]
+#     choices: ["guide", "readme", "itself", "kinds", "laws", "sections",
+#               "types", "records", "functions", "faulty", "mutated"]
 #     requirements: ["test_writing_support.python.hwucon_spec"]
 # }
 #
 """SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 ______________________________________________________________________________
 
-PURPOSE: README SECTION 19 (H-92 to H-100): 'parse_spec', 'Spec.parse', the
+PURPOSE: README SECTION 19 (H-92 to H-101): 'parse_spec', 'Spec.parse', the
          records, the faults.
 
 CHOICES: guide     'README-spec.md', every example of it: the files written
                    as they stand there, the commands and the Python run, what
                    comes out held against what the page shows; every row of
-                   its table read as a spec.
-         readme    the example of the section, taken out of the README: its
+                   its table of laws read as a spec.
+         readme    the example of section 19, taken out of the README: its
                    spec, its text, and the faults that it claims.
          itself    the spec of a spec held against itself, and printed.
-         values    each word of a value: what it admits, what it refuses.
-         sections  free names, short forms, lists of names, what is required,
-                   needed and gone, the spec's own texts of faults.
-         names     words and names of one spelling; a stated name beside a
-                   free one; a file name that was read as a path.
-         rules     one rule in three places is one class; a rule that holds
-                   itself; two rules in one section.
-         types     a rule that is a value: 'kind: "port"', a list of them, one
-                   narrowed by another, one that is a list; its text, its
-                   check, what it admits beside; 'any', a region nobody looks
-                   into.
+         kinds     each kind, lists, one or the other, values by name: what
+                   it admits and what it refuses.
+         laws      the language of laws: what holds, what does not, what
+                   cannot be answered, what is not stated, and what is no law.
+         sections  '<this>', free names, names that the spec itself uses, a
+                   file name that was read as a path, what is gone.
+         types     values and sections under a name; one narrowed by another;
+                   names taken from two; a section that holds itself.
          records   the classes, 'None' for what is not stated, places, bases,
-                   the program's own words; a text that does not parse.
-         checks    the program's functions: a value made, one refused, several
-                   faults, a section; asked only where nothing below is wrong.
+                   the program's own words, what a fault carries; a text that
+                   does not parse; nesting without end.
+         functions the program's: a 'no' with its reason, one within a law,
+                   one that nobody hands in, one that is not asked.
          faulty    specs that say nothing sensible: each told so.
          mutated   specs and texts broken at random: nothing raises, every
                    fault has a place.
@@ -57,7 +55,8 @@ sys.path.insert(0, _cur)
 
 from hwut.support.test_writing.python.hwut_runner import HwutRunner  # noqa: E402
 import hwucon                                              # noqa: E402
-from hwucon.spec import SPEC_OF_A_SPEC                     # noqa: E402
+from hwucon.law  import law_of                             # noqa: E402
+from hwucon.spec import SPEC_OF_A_SPEC, _description_refused                     # noqa: E402
 
 README = os.path.join(_cur, "hwucon", "README.txt")
 
@@ -110,9 +109,7 @@ def block_list():
 
 def test_readme():
     """RETURN: None. The README's example, and whether it reads as claimed."""
-    block    = block_list()
-    spec_text, text = block[1].split("\n\n", 1)
-    claimed  = block[2]
+    spec_text, text, claimed = block_list()[:3]
     spec     = spec_of(spec_text)
     shown(text)
     _, fault_list = spec.parse(text, "rig.conf")
@@ -175,20 +172,22 @@ def test_guide():
             print("    %-8s %-58s %s" % (kind, first[:58], "holds" if not wrong else "WRONG"))
             for each in wrong: shown(each, "        ")
         os.chdir(here)
-    print("--- the table")
-    for line in text.split("\n"):
-        if not line.startswith("| ") or line.startswith("| To say"): continue
-        cell = re.split(r"(?<!\\)\|", line)[2]
-        for entry in re.findall(r"`([^`]*)`", cell):
-            _, fault_list = hwucon.parse_spec("spec { %s }" % entry, "row")
-            print("    %-5s %s" % ("spec" if not fault_list else "WRONG", entry))
-            for fault in fault_list: print("          %s" % fault)
+    print("--- the table of laws")
+    for line in text[text.index("## Which law"):].split("\n"):
+        if not re.match(r"\| .*\| `", line): continue
+        entry = re.split(r"(?<!\\)\|", line)[2].strip().strip("`").replace("\\|", "|")
+        if not entry.startswith("<this>"): entry = "a: " + entry
+        row = "spec { s { %s, launch: 'x', alive: 'x' } }\nrule { Server { } }" % entry
+        _, fault_list = hwucon.parse_spec(row.replace("'x'", '"string"'), "row")
+        print("    %-5s %s" % ("spec" if not fault_list else "WRONG", entry))
+        for fault in fault_list: print("          %s" % fault)
 
 
 def test_itself():
     """RETURN: None. 'spec.hwucon' against itself."""
     with open(SPEC_OF_A_SPEC, "rb") as stream: data = stream.read()
-    spec, fault_list = hwucon.parse_spec(data, "spec.hwucon")
+    function_db = {"description": _description_refused}
+    spec, fault_list = hwucon.parse_spec(data, "spec.hwucon", function_db)
     faults(fault_list)
     _, fault_list = spec.parse(data, "spec.hwucon")
     print("--- read as a text by the spec it states")
@@ -197,159 +196,146 @@ def test_itself():
     shown(spec.printed())
 
 
-def value_db():
-    """RETURN: list of (str, tuple of str): the words of one value, and the
-    values it is tried with."""
-    return [
-        ('kind: "string"',                     ('"a"', '""', '5', 'null', '[ "a" ]', '{ }')),
-        ('kind: "string", not_empty: true',    ('"a"', '" "')),
-        ('kind: "string", regex: "[a-z]+"',    ('"abc"', '"abc1"')),
-        ('kind: "string", regex: [ "[a-z]+", "[0-9]+" ]', ('"abc"', '"12"', '"a1"')),
-        ('kind: "string", glob: "*.c"',        ('"a.c"', '"src/a.c"', '"a.C"', '"a.cc"')),
-        ('kind: "string", glob: [ "*.c", "test-?.[ch]" ]', ('"x.c"', '"test-1.h"', '"test-12.h"')),
-        ('kind: "string", glob: "t*", regex: ".*[0-9]"', ('"t1"', '"t"', '"1"')),
-        ('kind: [ "string" ], glob: "*.c"',    ('[ "a.c", "b.h" ]',)),
-        ('kind: "string", one_of: [ "a", "b" ]', ('"b"', '"c"')),
-        ('kind: "integer"',                    ('5', '5.0', 'true', '"5"')),
-        ('kind: "integer", constraint: ">= 1, <= 9"',   ('1', '9', '0', '10')),
-        ('kind: "integer", constraint: ">= 1"', ('1', '0')),
-        ('kind: "integer", constraint: "<= 9"', ('-5', '10')),
-        ('kind: "integer", constraint: ">= 0, <= 255", or: [ "any" ]', ('7', '"any"', '"all"')),
-        ('kind: "float"',                      ('5', '5.5', 'false')),
-        ('kind: "integer", constraint: [ "< 0", ">= 0x10" ]', ('-1', '0', '16')),
-        ('kind: "number", constraint: "> 0, < 1"', ('0.5', '0', '1')),
-        ('kind: "number", constraint: "> 0", or: [ null ]', ('null', '3', '-3')),
-        ('kind: "boolean"',                    ('true', '1')),
-        ('kind: "any"',                        ('null', '[ 1, "a" ]', '{ a: 1 }')),
-        ('kind: [ "string" ]',                 ('[ "a", "b" ]', '"a"', '[ ]', '[ "a", 5 ]', 'null')),
-        ('kind: [ "string" ], not_empty: true', ('[ ]', '[ "a", "" ]')),
-        ('kind: [ "string" ], once: true',     ('[ "a", "b", "a" ]',)),
-        ('kind: [ "string" ], length: 2, or: [ false, [ ] ]',
-                                               ('[ "<<", ">>" ]', '[ "<<" ]', 'false', '[ ]', 'true')),
-        ('kind: [ "integer" ], constraint: ">= 1, <= 9"', ('[ 1, 10 ]',)),
-        ('kind: [ "string" ], one_of: [ "a", "b" ]', ('[ "b", "c" ]',)),
-        ('kind: "integer", text: "\'<key>\' is a port, no <value>"', ('5', '"x"')),
-    ]
+KIND_LIST = [
+    ("string",            ('"a"', '""', '5', 'null', '[ "a" ]', '{ }')),
+    ("integer",           ('5', '0x10', '5.0', 'true', '"5"')),
+    ("float",             ('5', '5.5', 'false')),
+    ("number",            ('5', '5.5', 'true')),
+    ("boolean",           ('true', '1')),
+    ("any",               ('null', '[ 1, "a" ]', '{ a: 1 }')),
+    ("[string]",          ('[ "a", "b" ]', '"a"', '[ ]', '[ "a", 5 ]', 'null')),
+    ("[any]",             ('[ 1, [ 2 ], { a: 3 } ]', '{ a: 1 }')),
+    ("integer | 'any'",   ('7', '"any"', '"all"')),
+    ("integer | 'any': 0 <= this <= 255", ('7', '"any"', '300')),
+    ("number | null",     ('3', 'null', '"x"')),
+    ("string | [integer]", ('"a"', '[ 1, 2 ]', '5', '[ 1, "a" ]', '[ "a" ]')),
+    ("string | integer: this != 5", ('"a"', '4', '5')),
+    ("0 | 1 | 'a|b'",     ('0', '1', '"a|b"', '2', 'false')),
+    ("string: this != 'a: b -- c'  --  not that one", ('"a"', '"a: b -- c"')),
+]
 
 
-def test_values():
-    """RETURN: None. Per value of a spec: what each text reads to."""
-    for words, value_tuple in value_db():
-        print("--- x { %s }" % words)
-        spec = spec_of("spec { x { %s } }" % words)
+def test_kinds():
+    """RETURN: None. Per kind: what each text reads to."""
+    for words, value_tuple in KIND_LIST:
+        print("--- x: \"%s\"" % words)
+        spec = spec_of('spec { x: "%s" }' % words)
+        if spec is None: continue
         for value in value_tuple:
             record, fault_list = spec.parse("x: " + value, "text")
-            print("    %-18s %s" % (value, fault_list[0].message if fault_list
+            print("    %-22s %s" % (value, fault_list[0].message if fault_list
                                            else "=> %r" % (record.x,)))
 
 
+LAW_LIST = [
+    ("1 < this <= 23 and this % 2 == 0",   (8, 9, 1)),
+    ("this < 0 or this > 100",             (-1, 50, 101)),
+    ("not this == 5",                      (4, 5)),
+    ("(this + 1) * 2 - -3 >= 2 ** 3",      (1, 2)),
+    ("this // 2 == 3 and this / 2 == 3.5", (7, 6)),
+    ("this in (1, 2, 3)",                  (2, 4)),
+    ("this not in ['a', 'b']",             ("c", "a")),
+    ("regex(this, 'otto|fritz')",          ("otto", "otto2")),
+    (r"regex(this, '\d+\.\d')",            ("12.5", "12x5")),
+    ("glob(this, '*.[ch]')",               ("src/a.c", "a.C")),
+    ("len(this) > 0 and this[0].isupper()", ("Otto", "otto", "")),
+    ("this[0].isupper()",                  ("",)),
+    ("this.startswith('a') and this.count('b') == 2", ("abb", "ab")),
+    ("unique(this) and len(this) == 2",    ((1, 2), (1, 1))),
+    ("max(this) - min(this) < 5",          ((1, 4), (1, 9))),
+    ("hypot(3, this) == 5 and isclose(1 + sin(pi), 1)", (4,)),
+    ("this == null or this",               (None, True, False)),
+    ("key == 'name' and this == 'this'",   ("this",)),
+    ("this < 5",                           ("a",)),
+    ("this",                               (5, "a")),
+    ("1 / this > 0",                       (0,)),
+    ("this ** 65 > 1 or 10 ** 10 ** 10 > 1", (1,)),
+    ("this * 1000000000 == 'a'",           ("a",)),
+]
+
+NO_LAW_TUPLE = (
+    "1 <", "", "x < 5", "this + 1", "5", "'a'", "-this", "this < 5 km", "this = 5",
+    "__import__('os')", "this.__class__ == 1", "this.upper == 1", "this.format() == 'a'",
+    "[x for x in this] == 1", "(lambda: 1)() == 1", "f'{this}' == 'a'", "b'a' == this",
+    "this if this else 1", "len == 1", "len(this, key=1) == 1", "stated() or true",
+    "regex(this, '(')", "this; this", "this is 5", "(this)(1) == 1", "this[1:2] == 'a'",
+    "... == 1", "1j == this", "(" * 500 + "this" + ")" * 500)
+
+
+def test_laws():
+    """RETURN: None. Each law, and what it says to each value."""
+    for text, value_tuple in LAW_LIST:
+        law, why = law_of(text)
+        print("--- %s" % text)
+        for value in value_tuple:
+            answer, said, more = law.asked(value, "name", {})
+            print("    %-10r %s%s" % (value, "holds" if answer else "does not hold",
+                                      more and ": %s" % more))
+    print("--- what is not stated is nothing to object to")
+    held("""spec {
+    a { <this>: "section: this.low <= this.high and this.low > 0", low: "number", high: "number | null" }
+    b { <this>: "section: not this.x == 1", x: "integer" }
+    c { <this>: "section: stated(this.alive) or not stated(this.launch)", launch: "string", alive: "string" }
+    d { <this>: "section: this.in.write_dir != 'x'", in { write-dir: "string" } }
+}""".replace("this.in.", "this.in_."), 'a { high: 1 }', 'a { low: 0 }', 'a { low: 2, high: 1 }', 'a { low: 2, high: null }',
+         'b { }', 'b { x: 1 }', 'c { launch: "x" }', 'c { launch: "x", alive: "y" }', 'c { }',
+         'd { }', 'd { in { write-dir: "x" } }')
+    print("--- no laws")
+    for text in NO_LAW_TUPLE:
+        law, why = law_of(text)
+        if law is not None: why = "'%s' calls the program: %s" % (text, law.call_tuple)
+        print("    %s" % (why if len(text) < 100 else why and "'((( ... )))' is no law"))
+
+
 def test_sections():
-    """RETURN: None. What a section may be written as, and what it must hold."""
+    """RETURN: None. What a section admits, and what '<this>' says of it."""
     held("""spec {
-    deploy { short_for: "flash"
-             flash { kind: "string" }, retries { kind: "integer" } }
-    choices { list_of_names: true
-              "<choice>" { name_regex: "[a-z]+", depth { kind: "integer" } } }
-    limit-of { "<name>" { kind: "number" } }
-}""", 'deploy: "x"', 'deploy { flash: "x", retries: 2 }', 'deploy: 5',
-      'choices: [ "a", "b" ]', 'choices { a { depth: 1 }, B { } }',
-      'choices: [ "a", "a", 3 ]', 'choices: "a"', 'limit-of { a: 1, b: 2.5, c: "x" }')
-    held("""spec {
-    launch { kind: "string", needs: [ "alive" ] }
-    alive  { kind: "string", missing: "how does one see that it stands?" }
-    name   { kind: "string", required: true }
-    sign   { gone: "'sign' is struck => delete the entry" }
-    caps   { required: true, network { kind: "boolean" } }
-}""", 'name: "a", caps { }', 'launch: "x", sign: true', 'name: "a", caps: 5')
-    held("""spec {
-    unknown: "only 'host', not '<key>'"
-    host {
-        text: "'host' is a section"
-        "<host>" {
-            said:    "host '<host>'"
-            unknown: "'<key>' is unknown; there are <keys>"
-            port  { kind: "integer", text: "'<key>' is a port, not <value>" }
-            user  { kind: "string", required: true, missing: "who logs in?" }
-            caps  { memory { kind: "integer" } }
-        }
-    }
-}""", 'hosts { }', 'host: 1', 'host { a: 5, b { port: "x", usr: "me", caps { memory: "x" } } }')
-
-
-def test_names():
-    """RETURN: None. Words and names, stated and free."""
-    held("""spec {
-    kind { kind: "string" }, or { kind: "integer" }
-    use  { use { kind: "string" } }
-}""", 'kind: "a", or: 5, use { use: "b" }', 'kind { }')
-    held("""spec { entry { doc: "the word, beside a name of its spelling", use: [ "names" ] } }
-rule { names { doc { kind: "string" } } }""", 'entry { doc: "x" }')
-    held("""spec {
-    path { kind: [ "string" ] }
-    "<variable>" { kind: "string" }
-}""", 'path: [ "a", "b" ], HOME: "/h"', 'HOME: 5')
-    held("""spec { apps { "<file>" { title { kind: "string" } } } }""",
+    caps   { <this>: "section!: this.low <= this.high -- the limits", low: "number", high: "number!" }
+    power  { supply { volt: "number" } }
+    env    { path: "[string]", <any variable>: "string" }
+    hosts  { <any host> { <this>: "section: regex(key, '[a-z]+')", port: "integer!" } }
+    sign:  "gone -- delete the entry"
+    empty  { }
+}""", 'caps { low: 1, high: 2 }, power { supply { volt: 5 } }, env { path: "a", HOME: "/h" }, hosts { a { port: 1 } }, empty { }',
+      '', 'caps { }', 'caps { low: 3, high: 2 }', 'caps: 5', 'caps { high: 1 }, power { supply { amp: 1 }, suply { } }',
+      'caps { high: 1 }, env { HOME: 5, path: 6 }', 'caps { high: 1 }, hosts { Alpha { port: 1 }, b { prt: 1 }, c: 5 }',
+      'caps { high: 1 }, sign: true, empty { a: 1 }')
+    print("--- names that the spec uses itself")
+    held("""spec { kind: "string", this: "string", rule: "integer", any: "string", use { spec: "string", words: "string" } }""",
+         'kind: "a", this: "b", rule: 1, any: "c", use { spec: "d", words: "e" }')
+    print("--- a name that was read as a path")
+    held('spec { apps { <any file> { title: "string" } } }',
          'apps { test-a.py { title: "x" } }', 'apps { "test-a.py" { title: "x" } }')
 
 
-def test_rules():
-    """RETURN: None. What stands in more than one place."""
-    text = """spec { caps { use: [ "caps" ] }, build { target { kind: "string" }, caps { use: [ "caps" ] } }
-       both { use: [ "caps", "more" ], own { kind: "integer" } } }
-rule { caps { said: "caps", timeout { kind: "number" } }, more { extra { kind: "string" } } }"""
-    held(text, 'caps { timeout: 1 }, build { caps { timeout: 2 } }, both { timeout: 3, extra: "x", own: 4 }',
-         'caps { time: 1 }')
-    spec = spec_of(text)
-    print("--- classes")
-    for place, each in spec.class_db.items():
-        print("    %-16s %-10s %s" % (place, each.__name__,
-                                      ", ".join(f.name for f in fields(each)
-                                                if not f.name.startswith("_"))))
-    held("""spec { toolbox { use: [ "toolbox" ] } }
-rule { toolbox { "<tool>" { call { kind: "string" }, toolbox { use: [ "toolbox" ] } } } }""",
-         'toolbox { make { call: "make" }, dev { toolbox { gcc { call: "gcc" }, in { toolbox { x { cal: "x" } } } } } }',
-         'toolbox { dev { toolbox { gcc { call: "gcc" } } } }')
-
-
 def test_types():
-    """RETURN: None. A value that is described once and stands in many places."""
+    """RETURN: None. What is described once and stands in many places."""
     held("""spec {
-    listen  { kind: "port", required: true }
-    forward { kind: [ "port" ], once: true }
-    pair    { kind: [ "port" ], length: 2 }
-    user    { kind: "user-port" }
-    wait    { kind: [ "delay" ] }
-    first   { kind: "delay", one_of: [ 1, 2 ] }
-    path    { kind: "path-list", length: 2 }
+    listen:  "Port!"
+    forward: "[Port]: len(this) <= 2"
+    admin:   "Port: this >= 1024"
+    low:     "Low | null"
+    wait:    "[Delay]"
+    first:   "Server"
+    backup:  "[Server]"
+    either:  "string | Server"
+    full     { <this>: "Server & Login: this.name != this.user", room: "string" }
+    tree:    "Folder"
 }
 rule {
-    user-port { kind: "port", constraint: ">= 1024" }
-    port      { kind: "integer", constraint: ">= 1, <= 65535", doc: "a TCP port" }
-    delay     { kind: "number", constraint: "> 0", or: [ null ] }
-    path-list { kind: [ "string" ], not_empty: true, once: true, glob: "/*" }
-}""", 'listen: 22, forward: [ 80, 443 ], pair: [ 1, 2 ], user: 8080, wait: [ 1, null ], first: 2, path: [ "/a", "/b" ]',
-      'listen: 0', 'listen: 1, forward: [ 80, 70000, 80 ]', 'listen: 1, forward: [ 80, 80 ]',
-      'listen: 1, pair: 5', 'listen: 1, user: 80', 'listen: 1, user: 70000', 'listen: 1, wait: [ 1, -1 ]',
-      'listen: 1, first: 3', 'listen: 1, first: null',
-      'listen: 1, path: "/a"', 'listen: 1, path: [ "/a", "b" ]', 'listen: 1, path: [ "/a", "/a" ]', '')
-    print("--- printed")
-    shown(spec_of("""spec { a { kind: "port", required: true }, b { kind: [ "port" ] }, c { kind: "low", or: [ 0 ] } }
-rule { port { kind: "integer", constraint: ">= 1", doc: "a TCP port" }, low { kind: "port", constraint: "< 1024" }
-       caps { a { kind: "port" } } }""").printed())
-    def known(value, place):
-        """RETURN: (int, None), ten times the value; (None, str), it is 13."""
-        if value == 13: return None, "%s: not 13" % place.said
-        return 10 * value, None
-    def small(value, place):
-        """RETURN: (int, None); (None, str), what the rule's own check made of
-        the value is over 100."""
-        return (value, None) if value <= 100 else (None, "%s: %s is over 100" % (place.said, value))
-    held("""spec { one { kind: "port", check: "small" }, many { kind: [ "port" ] } }
-rule { port { kind: "integer", check: "known", text: "'<key>' takes port numbers, not <value>" } }""",
-         'one: 5, many: [ 1, 2 ]', 'one: 50', 'one: "x"', 'many: [ 1, 13, 13, 2 ]', 'many: [ 1, "x" ]',
-         check_db={"known": known, "small": small})
-    held('spec { notes { kind: "any" }, title { kind: "string" } }',
-         'notes { what: [ 1, "two" ], deep { er: true } }', 'notes: [ { a: 1 }, 2 ], title: 5')
+    Port:   "integer: 1 <= this <= 65535 -- a TCP port"
+    Low:    "Port: this < 1024"
+    Delay:  "number | null: this > 0"
+    Server  { <this>: "section: this.name != 'x'", name: "string!", port: "Port" }
+    Login   { user: "string" }
+    Folder  { files: "[string]", folders: "[Folder]" }
+}""", 'listen: 22, forward: [ 80, 443 ], admin: 8080, low: null, wait: [ 1, null ], first { name: "a", port: 1 }, backup { name: "b" }, either: "c"',
+      'listen: 0', 'listen: "x"', 'listen: 1, forward: [ 80, 70000, 0 ]', 'listen: 1, forward: [ 1, 2, 3 ]',
+      'listen: 1, admin: 80', 'listen: 1, admin: 70000', 'listen: 1, low: 2000, wait: [ 1, -1, "x" ]',
+      'listen: 1, first { }', 'listen: 1, first { name: "x" }', 'listen: 1, backup: [ { name: "a" }, { port: 0 }, 5, { nme: "b" } ]',
+      'listen: 1, either { name: 5 }', 'listen: 1, either: 5', 'listen: 1, either: [ 1 ]',
+      'listen: 1, full { name: "a", user: "b", room: "c" }', 'listen: 1, full { name: "a", user: "a" }', 'listen: 1, full { name: "x", user: "b" }',
+      'listen: 1, tree { files: "a", folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }')
 
 
 class Limits:
@@ -363,14 +349,14 @@ def test_records():
     """RETURN: None. What a program gets."""
     text = """words: [ "unit" ]
 spec {
-    caps      { use: [ "caps" ] }
-    write-dir { kind: [ "string" ] }
-    from      { kind: "integer", unit: "ms" }
-    env       { path { kind: "string" }, "<variable>" { kind: "string" } }
+    caps:      "Caps"
+    write-dir: "[string]"
+    from       { <this>: "integer: this > 0", <unit>: "ms" }
+    env        { <unit>: 5, path: "string", <any variable>: "string" }
 }
-rule { caps { timeout { kind: "number", or: [ null ], unit: "s" }, memory { kind: "integer" } } }"""
+rule { Caps { timeout { <this>: "number | null", <unit>: "s" }, memory: "integer" } }"""
     shown(text)
-    spec = spec_of(text, base_db={"rule.caps": Limits})
+    spec = spec_of(text, base_db={"rule.Caps": Limits})
     rig, fault_list = spec.parse('caps { timeout: 5 }\nwrite-dir: "a"\nenv { HOME: "/h", path: "p" }', "rig")
     faults(fault_list)
     print("    %r" % (rig,))
@@ -391,88 +377,100 @@ rule { caps { timeout { kind: "number", or: [ null ], unit: "s" }, memory { kind
     print("    equal where the values are, wherever they stand: %s"
           % (spec.parse('\n\ncaps { timeout: 5 }', "b")[0].caps == rig.caps))
     print("    own words: %r, %r" % (spec.own("unit"), spec.own("other")))
+    print("--- classes")
+    for place, each in spec.class_db.items():
+        print("    %-10s %-9s %s" % (place, each.__name__, ", ".join(
+            "%s: %s" % (f.name, str(f.type).replace("hwucon.spec.", "")) for f in fields(each)
+            if not f.name.startswith("_"))))
+    print("--- what a fault carries")
+    for fault in spec.parse('caps { time: 1, memory: "x" }, env { HOME: 1 }, from: 0', "rig")[1]:
+        print("    %-8s %-18s %-26s key %s, value %s" % (fault.what, ".".join(map(str, fault.path)),
+                                                        fault.place, fault.key_position, fault.position))
     print("--- a text with a fault of its own is not held against the spec")
     record, fault_list = spec.parse('caps { timeout: }\nfoo: 1', "rig")
     print("    %r" % (record,))
     faults(fault_list)
     print("--- the room for faults")
     faults(spec.parse('a: 1\nb: 2\nc: 3', "rig", fault_max=2)[1])
+    print("--- nested without end")
+    spec = spec_of('spec { a: "any", t: "T" }\nrule { T { t: "T" } }')
+    for text in ("a: " + "[" * 20000 + "]" * 20000, "t { " * 20000 + "}" * 20000):
+        faults(spec.parse(text, "rig")[1])
+    faults(hwucon.parse_spec("spec { " + "t { " * 20000 + "}" * 20000 + "}", "spec")[1])
 
 
-def test_checks():
+def test_functions():
     """RETURN: None. The functions of a program."""
-    def doubled(value, place):
-        """RETURN: (int, None), the value made into another."""
-        return 2 * value, None
-    def known(value, place):
-        """RETURN: (str, None); (None, str), the value is not one of ours."""
-        if value in ("make", "cmake"): return value, None
-        return None, "%s: %s is none of make, cmake" % (place.said, value)
-    def each(value, place):
-        """RETURN: (tuple, None); (None, list), a fault per item in capitals."""
-        bad = [place.fault("'%s' shouts" % node.value, node.position, hwucon.E_SpecFault.VOCABULARY)
-               for node in place.node.item_list if node.value.isupper()]
-        return value, bad
-    def ordered(record, place):
-        """RETURN: (record, None); (None, str), the bounds are the wrong way."""
-        if record.low <= record.high: return record, None
-        return None, "%s: low is above high" % place.said
-    held("""spec {
-    n     { kind: "integer", check: "doubled" }
-    with  { kind: "string",  check: "known" }
-    names { kind: [ "string" ], check: "each" }
-    span  { check: "ordered", low { kind: "integer" }, high { kind: "integer" } }
-}""", 'n: 4, with: "make", names: [ "a" ], span { low: 1, high: 2 }',
-      'with: "ant"', 'names: [ "a", "B", "C" ]', 'span { low: 3, high: 2 }',
-      'span { low: "x", high: 2 }',
-      check_db={"doubled": doubled, "known": known, "each": each, "ordered": ordered})
-    print("--- a check that nobody hands in")
-    spec_of('spec { a { kind: "string", check: "nobody" } }', check_db={"known": known})
+    def known(value):
+        """RETURN: True, 'value' is one of ours; str, it is not."""
+        return value in ("make", "cmake") or "'%s' is none of make, cmake" % value
+    def half(value):
+        """RETURN: float, half of it."""
+        return value / 2
+    text = """spec {
+    with: "string: known(this)"
+    both: "[Tool]"
+    n:    "integer: half(this) > 1 and known('make')"
+    or:   "string: this == '' or not known(this)"
+}
+rule { Tool: "string: len(this) < 9 and known(this) -- a tool of ours" }"""
+    held(text, 'with: "make", both: [ "make", "cmake" ], n: 4, or: "ant"', 'with: "ant"',
+         'both: [ "make", "ant", "makemakemake" ]', 'n: 2', 'or: "make"',
+         function_db={"known": known, "half": half})
+    print("--- one that nobody hands in")
+    spec_of(text, function_db={"known": known})
+    print("--- none is asked: what hangs on it is left open, the rest is not")
+    spec = spec_of(text, function_db=hwucon.UNASKED)
+    print("    %s" % (spec.function_tuple,))
+    faults(spec.parse('with: "ant", both: [ "ant", "makemakemake" ]', "text")[1])
 
 
 FAULTY = (
     '',
     'spec: 5',
-    'spec { a { kind: "strng" } }',
-    'spec { a { kind: [ "string", "integer" ] } }',
-    'spec { a { kind: "string", requird: true } }',
-    'spec { a { kind: "string", required: "yes" } }',
-    'spec { a: "string" }',
-    'spec { a { kind: "string", b { kind: "string" } } }',
-    'spec { a { kind: "string", constraint: "> 1" } }',
-    'spec { a { kind: "integer", glob: "x", regex: "x" } }',
-    'spec { a { kind: "integer", once: true } }',
-    'spec { a { constraint: "> 1" } }',
-    'spec { a { kind: "integer", constraint: "> 5, < 3" } }',
-    'spec { a { kind: "integer", constraint: "> 5, <= 5" } }',
-    'spec { a { kind: "integer", constraint: [ "> 5", "5" ] } }',
-    'spec { a { kind: "integer", constraint: "= 5" } }',
-    'spec { a { kind: "integer", constraint: "=> 5" } }',
-    'spec { a { kind: "integer", constraint: "> 5," } }',
-    'spec { a { kind: "integer", constraint: "> x" } }',
-    'spec { a { kind: "integer", constraint: "" } }',
-    'spec { a { kind: "integer", constraint: 5 } }',
-    'spec { a { kind: "integer", one_of: [ "x" ] } }',
-    'spec { a { kind: "string", regex: [ "a", "(" ] } }',
-    'spec { a { kind: "string", name_glob: "a*" } }',
-    'spec { a { use: [ "nope" ] } }',
-    'spec { a { use: [ "port" ] } }\nrule { port { kind: "integer" } }',
-    'spec { a { kind: "caps" } }\nrule { caps { x { kind: "string" } } }',
-    'spec { a { kind: "prt" } }\nrule { port { kind: "integer" }, caps { } }',
-    'spec { a { kind: "b" } }\nrule { b { kind: "c" }, c { kind: "b" }, d { kind: "d" } }',
-    'spec { a { kind: [ "names" ] } }\nrule { names { kind: [ "string" ] } }',
-    'spec { a { kind: "port", glob: "x", one_of: [ 5, "x", 0 ] } }\nrule { port { kind: "integer", constraint: "> 0" } }',
-    'rule { string { kind: "integer" }, port { kind: "integer", required: true } }\nspec { }',
-    'spec { a { use: [ "r" ] } }\nrule { r { use: [ "r" ] } }',
-    'spec { use: [ "r", "s" ] }\nrule { r { x { kind: "string" } }, s { x { kind: "string" } } }',
-    'spec { use: [ "r" ] }\nrule { r { required: true } }',
-    'spec { "<a>" { kind: "string" }, "<b>" { kind: "string" } }',
-    'spec { a { short_for: "x", y { kind: "string" } } }',
-    'spec { a { list_of_names: true, y { kind: "string" } } }',
-    'spec { a { kind: "string", needs: [ "b" ] } }',
-    'spec { a-b { kind: "string" }, a_b { kind: "string" } }',
-    'rule { r { } }\nspecs { }',
-    'spec { a { kind: } }',
+    'specs { }',
+    'spec { a: 5 }',
+    'spec { a: [ "string" ] }',
+    'spec { a: "strng" }',
+    'spec { a: "string, integer" }',
+    'spec { a: "" }',
+    'spec { a: "[string" }',
+    'spec { a: "[[string]]" }',
+    'spec { a: "string |" }',
+    'spec { a: "string!!" }',
+    'spec { a: "string --" }',
+    'spec { a: "string:" }',
+    'spec { a: "integer: 1 <" }',
+    'spec { a: "integer: a < 5" }',
+    'spec { a: "string: exists(this)" }',
+    'spec { a: "gone" }',
+    'spec { a: "gone! -- x" }',
+    'spec { a: "gone | string -- x" }',
+    'spec { a: "section" }',
+    'spec { a: "A & B" }\nrule { A { }, B { } }',
+    'spec { <knid>: "string" }',
+    'spec { <this>: "section", <unit>: "s" }',
+    'spec { a { <this>: "section: this.hig > 1", low: "number" } }',
+    'spec { a { <this>: "section: this.b.c > 1", b { d: "number" } } }',
+    'spec { a: "A: this.y > 1" }\nrule { A { x: "string" } }',
+    'spec { a { <this>: "string", low: "number" } }',
+    'spec { a { <this>: "[A]", low: "number" } }\nrule { A { } }',
+    'spec { a { <this>: "Nope", low: "number" } }',
+    'spec { a { <this>: "section | string", low: "number" } }',
+    'spec { a { <this>: 5, b: "string" } }',
+    'spec { a { <this> { }, b: "string" } }',
+    'spec { a { <this>: "A", y: "string" } }\nrule { A: "string" }',
+    'spec { a { <this>: "A & B" } }\nrule { A { x: "string" }, B { x: "string" } }',
+    'spec { <any a>: "string", <any b>: "string" }',
+    'spec { a-b: "string", a_b: "string" }',
+    'spec { a: "A" }\nrule { A: "B", B: "A" }',
+    'spec { a: "A" }\nrule { A: "[A]" }',
+    'spec { a: "A" }\nrule { A { <this>: "A", x: "string" } }',
+    'spec { a: "A" }\nrule { A: "string!" }',
+    'spec { a: "A" }\nrule { A: "gone -- x" }',
+    'spec { a: "integer" }\nrule { integer: "string", "a b": "string" }',
+    'spec { a: "A | b" }\nrule { A { x: "string" } }',
+    'spec { a: }',
 )
 
 
@@ -483,13 +481,17 @@ def test_faulty():
         shown(text)
         spec, fault_list = hwucon.parse_spec(text, "spec")
         for fault in fault_list: print("  => %s" % fault)
-        print("  => %s" % ("a spec" if spec else "no spec"))
+        if spec: print("  => a spec")
 
 
-TYPED_SPEC = """spec { a { kind: "port" }, b { kind: [ "port" ], length: 2 }, c { kind: "names", one_of: [ "x" ] }
-       d { kind: "low", constraint: "> 5", or: [ null ] }, e { use: [ "both" ] } }
-rule { port { kind: "integer", constraint: ">= 1" }, low { kind: "port", constraint: "< 9" }
-       names { kind: [ "string" ], once: true }, both { f { kind: "low" }, g { use: [ "both" ] } } }"""
+RICH_SPEC = """words: [ "unit" ]
+spec { <this>: "section: stated(this.a)", a: "Port!", b: "[Port]: len(this) == 2", c: "Names | 'x' | null"
+       d: "Low: this > 5 -- low", e { <this>: "Both & More", h: "string" }, t: "gone -- x"
+       n { <any n>: "integer: key != 'a' and regex(key, '[a-z]+') or this in (1, 2)" }, u { <this>: "any", <unit>: "s" } }
+rule { Port: "integer: 1 <= this", Low: "Port: this < 9", Names: "[string]: unique(this)"
+       Both { f: "Low", g: "[Both]" }, More { i: "any" } }"""
+RICH_TEXT = """a: 5, b: [ 1, 2 ], c: [ "a", "b" ], d: 7, e { h: "x", f: 8, g: [ { f: 6 }, { g { } } ], i: [ 1, { j: 2 } ] }
+n { b: 3, c: 2 }, u: { k: 5.5 }"""
 
 
 def mutated(text, stream):
@@ -505,36 +507,38 @@ def mutated(text, stream):
 def test_mutated():
     """RETURN: None. Broken at random from a fixed seed: nothing is raised,
     and every fault has a place."""
-    with open(SPEC_OF_A_SPEC, encoding="utf-8") as stream: of_spec = stream.read()
-    spec_text, text = block_list()[1].split("\n\n", 1)
     stream = random.Random(67)
-    spec   = spec_of(spec_text)
+    spec   = spec_of(RICH_SPEC)
+    faults(spec.parse(RICH_TEXT, "text")[1])
+    with open(SPEC_OF_A_SPEC, encoding="utf-8") as handle: of_spec = handle.read()
     clean_n = placeless_n = 0
-    source = (spec_text, of_spec, TYPED_SPEC)
-    for k in range(3000):
-        _, fault_list = hwucon.parse_spec(mutated(source[k % 3], stream), "spec")
-        clean_n     += not fault_list
+    for k in range(4000):
+        broken, fault_list = hwucon.parse_spec(mutated(of_spec if k % 4 == 0 else RICH_SPEC, stream),
+                                               "spec", hwucon.UNASKED)
         placeless_n += any(fault.position is None for fault in fault_list)
-    for _ in range(3000):
-        _, fault_list = spec.parse(mutated(text, stream), "text")
+        if broken is None: continue
+        clean_n += 1
+        broken.parse(RICH_TEXT, "text")
+        broken.printed()
+    for _ in range(4000):
+        _, fault_list = spec.parse(mutated(RICH_TEXT, stream), "text")
         placeless_n += any(fault.position is None for fault in fault_list)
-    print("    3000 broken specs, 3000 broken texts: read, none raised")
-    print("    some of the specs still are one: %s" % (0 < clean_n < 3000))
+    print("    4000 broken specs, 4000 broken texts: read, none raised")
+    print("    some of the specs still are one: %s" % (0 < clean_n < 4000))
     print("    faults without a place: %i" % placeless_n)
 
 
 HwutRunner(sys.argv,
            "A spec: what a text may hold, said in a text;", {
-    "guide":    test_guide,
-    "readme":   test_readme,
-    "itself":   test_itself,
-    "values":   test_values,
-    "sections": test_sections,
-    "names":    test_names,
-    "rules":    test_rules,
-    "types":    test_types,
-    "records":  test_records,
-    "checks":   test_checks,
-    "faulty":   test_faulty,
-    "mutated":  test_mutated,
+    "guide":     test_guide,
+    "readme":    test_readme,
+    "itself":    test_itself,
+    "kinds":     test_kinds,
+    "laws":      test_laws,
+    "sections":  test_sections,
+    "types":     test_types,
+    "records":   test_records,
+    "functions": test_functions,
+    "faulty":    test_faulty,
+    "mutated":   test_mutated,
 }).run()

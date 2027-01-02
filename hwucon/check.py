@@ -14,8 +14,8 @@ Without a file it prints the spec as a person reads it: a line per name.
              KIND: message': the spec's own, or those of the files
     exit 2   the command line is not understood, or a file cannot be read
 
-A 'check: "<name>"' OF THE SPEC IS NOT ASKED HERE: it is a function of the
-program that the spec belongs to. Each is named on the standard error.
+A FUNCTION OF THE PROGRAM that a law calls is not known here, and such a law is
+left open. Each is named on the standard error.
 ______________________________________________________________________________
 """
 import argparse
@@ -49,6 +49,16 @@ def option_of(argument_list):
     return parser.parse_args(argument_list)
 
 
+def _checked(spec, option, text_db, stdout):
+    """RETURN: int, 1, a fault stands in one of the files, each written to
+    'stdout'; 0, every file holds to the 'spec'."""
+    variant_set = set(option.variant)
+    fault_list  = [fault for path in option.file_list
+                   for fault in spec.parse(text_db[path], path, variant_set=variant_set)[1]]
+    _written(fault_list, stdout)
+    return 1 if fault_list else 0
+
+
 def main(argv=None, stdout=None, stderr=None):
     """RETURN: int, the exit status the module's head lists."""
     option = option_of(sys.argv[1:] if argv is None else argv)
@@ -65,14 +75,10 @@ def main(argv=None, stdout=None, stderr=None):
     if not option.file_list:
         stdout.write(spec.printed())
         return 0
-    fault_list = [fault for path in option.file_list
-                  for fault in spec.parse(text_db[path], path,
-                                          variant_set=set(option.variant))[1]]
-    _written(fault_list, stdout)
-    if spec.check_tuple:
-        stderr.write("note: not asked here, the program's own checks: %s\n"
-                     % ", ".join("'%s'" % name for name in spec.check_tuple))
-    return 1 if fault_list else 0
+    if spec.function_tuple:
+        stderr.write("note: not asked here, functions of the program: %s\n"
+                     % ", ".join("'%s'" % name for name in spec.function_tuple))
+    return _checked(spec, option, text_db, stdout)
 
 
 def face():
