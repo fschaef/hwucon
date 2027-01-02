@@ -49,7 +49,8 @@ From the command line, for a program in any language:
 
     rig.conf:3:18: TYPE: 'caps.timeout_sec' is a number, > 0, not 0
 
-Every word of a spec: `hwucon/README.txt`, section 19.
+How it works, by example: [`hwucon/README-spec.md`](https://github.com/fschaef/hwucon/blob/main/hwucon/README-spec.md). Every
+word of a spec: `hwucon/README.txt`, section 19.
 
 The parser in another language comes with the same package, as source files:
 

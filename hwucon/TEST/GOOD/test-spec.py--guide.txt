@@ -1,0 +1,38 @@
+    file     rig.spec.hwucon
+    file     rig.conf
+    console  $ hwucon.check rig.spec.hwucon rig.conf                    holds
+    file     rig.spec.hwucon
+    file     rig.conf
+    console  $ hwucon.check rig.spec.hwucon                             holds
+    python   >>> import hwucon                                          holds
+    python   >>> rig.title                                              holds
+    python   >>> print(rig.hosts["alpha"].caps)                         holds
+    python   >>> print(hwucon.place_of(rig.hosts["alpha"], "port"))     holds
+    file     image.spec.hwucon
+    python   >>> import os                                              holds
+    python   >>> class Caps:                                            holds
+    console  $ printf 'image: "boot.bin"\n' > my.conf                   holds
+    file     wrong.spec.hwucon
+    console  $ hwucon.check wrong.spec.hwucon                           holds
+    console  $ printf 'title: probe\n' > my.conf                        holds
+--- the table
+    spec  title { kind: "string" }
+    spec  ratio { kind: "number" }
+    spec  verbose { kind: "boolean" }
+    spec  port { kind: "integer", constraint: ">= 1, <= 65535" }
+    spec  offset { kind: "integer", constraint: [ "< 0", "> 100" ] }
+    spec  source { kind: "string", glob: [ "*.c", "*.h" ] }
+    spec  id { kind: "string", regex: "[a-z][a-z0-9]*" }
+    spec  mode { kind: "string", one_of: [ "fast", "safe" ] }
+    spec  exit { kind: "integer", constraint: ">= 0, <= 255", or: [ "any" ] }
+    spec  tags { kind: [ "string" ] }
+    spec  pair { kind: [ "string" ], length: 2 }
+    spec  keys { kind: [ "string" ], once: true }
+    spec  name { kind: "string", required: true }
+    spec  launch { kind: "string", needs: [ "alive" ] }, alive { kind: "string" }
+    spec  deploy { short_for: "flash", flash { kind: "string" } }
+    spec  choices { list_of_names: true, "<choice>" { depth { kind: "integer" } } }
+    spec  hosts { "<host>" { name_regex: "[a-z]+", port { kind: "integer" } } }
+    spec  login { gone: "'login' is 'user' now" }
+    spec  speed { kind: "integer", text: "'<key>' is in baud, not <value>" }
+<hwut-end>

@@ -46,4 +46,4 @@ include-package-data = true
 version = { file = "adm/version.txt" }
 
 [tool.setuptools.package-data]
-hwucon = ["README.txt", "grammar.txt", "spec.hwucon", "ports/**/*"]
+hwucon = ["README.txt", "README-spec.md", "grammar.txt", "spec.hwucon", "ports/**/*"]

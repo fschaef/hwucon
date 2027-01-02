@@ -1309,7 +1309,8 @@ Whoever reads a configuration knows which keys it may state and what each
 holds. Written as code, that knowledge stands in many places and serves one
 program. A SPEC states it once, as HWUCON. It is THE ONE SOURCE (ruled
 2026-12-29): the checks walk it, the classes of what was read are made from
-it, and a person or an editor reads it.
+it, and a person or an editor reads it. By example, for whoever writes his
+first: 'README-spec.md'; here stands every rule.
 
     caps {
         timeout_sec { kind: "number",  constraint: "> 0", doc: "wall clock, in seconds" }

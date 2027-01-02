@@ -3,7 +3,7 @@
 #
 # @hwut {
 #     title:   "A spec: what a text may hold, said in a text, and a text held against it"
-#     choices: ["readme", "itself", "values", "sections", "names", "rules",
+#     choices: ["guide", "readme", "itself", "values", "sections", "names", "rules",
 #               "records", "checks", "faulty", "mutated"]
 #     requirements: ["test_writing_support.python.hwucon_spec"]
 # }
@@ -14,7 +14,11 @@ ______________________________________________________________________________
 PURPOSE: README SECTION 19 (H-92 to H-100): 'parse_spec', 'Spec.parse', the
          records, the faults.
 
-CHOICES: readme    the example of the section, taken out of the README: its
+CHOICES: guide     'README-spec.md', every example of it: the files written
+                   as they stand there, the commands and the Python run, what
+                   comes out held against what the page shows; every row of
+                   its table read as a spec.
+         readme    the example of the section, taken out of the README: its
                    spec, its text, and the faults that it claims.
          itself    the spec of a spec held against itself, and printed.
          values    each word of a value: what it admits, what it refuses.
@@ -33,9 +37,13 @@ CHOICES: readme    the example of the section, taken out of the README: its
                    fault has a place.
 ______________________________________________________________________________
 """
+import doctest
 import os
 import random
+import re
+import subprocess
 import sys
+import tempfile
 from dataclasses import fields
 
 _cur = os.path.abspath(os.path.dirname(__file__))
@@ -108,6 +116,69 @@ def test_readme():
     faults(fault_list)
     print("--- as the README claims them: %s"
           % ("\n".join(map(str, fault_list)) == claimed))
+
+
+def guide_block_list(text):
+    """RETURN: list of (str, str), the fenced blocks of the page 'text': what
+    stands behind the fence, and the block."""
+    return re.findall(r"^```([^\n]*)\n(.*?)^```$", text, re.M | re.S)
+
+
+def console_wrong(block, directory):
+    """RETURN: list of str, per command of the console 'block' whose output in
+    'directory' is not what the block shows, where '...' stands for anything
+    on one line: the command and what came."""
+    wrong = []
+    env   = dict(os.environ, LC_ALL="C.UTF-8",
+                 PATH=os.path.join(_cur, "hwucon", "bin") + os.pathsep + os.environ["PATH"])
+    for part in re.split(r"^\$ ", block, flags=re.M)[1:]:
+        command, _, shown_text = part.partition("\n")
+        done = subprocess.run(["bash", "-c", command], cwd=directory, env=env, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        pattern = ".*".join(re.escape(each) for each in shown_text.split("..."))
+        if not re.fullmatch(pattern, done.stdout): wrong.append("$ %s\n%s" % (command, done.stdout))
+    return wrong
+
+
+def python_wrong(block, name_db):
+    """RETURN: list of str, where the Python 'block' gives something else than
+    it shows. It knows the names of 'name_db', and its own are entered there."""
+    wrong = []
+    test  = doctest.DocTestParser().get_doctest(block, name_db, "guide", None, 0)
+    doctest.DocTestRunner(verbose=False).run(test, out=wrong.append, clear_globs=False)
+    name_db.update(test.globs)
+    return wrong
+
+
+def test_guide():
+    """RETURN: None. 'README-spec.md', followed from its first line to its
+    last in an empty directory."""
+    with open(os.path.join(_cur, "hwucon", "README-spec.md"), encoding="utf-8") as stream:
+        text = stream.read()
+    here, name_db = os.getcwd(), {}
+    with tempfile.TemporaryDirectory() as directory:
+        os.chdir(directory)
+        for kind, block in guide_block_list(text):
+            first = block.split("\n")[0]
+            if " file=" in kind:
+                with open(kind.partition(" file=")[2], "w", encoding="utf-8") as stream:
+                    stream.write(block)
+                print("    file     %s" % kind.partition(" file=")[2])
+                continue
+            if   kind == "console": wrong = console_wrong(block, directory)
+            elif kind == "python":  wrong = python_wrong(block, name_db)
+            else: continue
+            print("    %-8s %-58s %s" % (kind, first[:58], "holds" if not wrong else "WRONG"))
+            for each in wrong: shown(each, "        ")
+        os.chdir(here)
+    print("--- the table")
+    for line in text.split("\n"):
+        if not line.startswith("| ") or line.startswith("| To say"): continue
+        cell = re.split(r"(?<!\\)\|", line)[2]
+        for entry in re.findall(r"`([^`]*)`", cell):
+            _, fault_list = hwucon.parse_spec("spec { %s }" % entry, "row")
+            print("    %-5s %s" % ("spec" if not fault_list else "WRONG", entry))
+            for fault in fault_list: print("          %s" % fault)
 
 
 def test_itself():
@@ -395,6 +466,7 @@ def test_mutated():
 
 HwutRunner(sys.argv,
            "A spec: what a text may hold, said in a text;", {
+    "guide":    test_guide,
     "readme":   test_readme,
     "itself":   test_itself,
     "values":   test_values,
