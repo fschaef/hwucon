@@ -1069,6 +1069,8 @@ DECISION  Ruled 2026-08-24, 2026-12-29 and 2027-01-02, collected in hwut's
           walk of its own, never run as Python.
           WHAT IS NOT STATED IS NOTHING TO OBJECT TO: 'this.low <= this.high'
           does not ask for 'high'. Who wants it stated says so: '!', 'stated'.
+          '[Port]' IS A LIST AND NOTHING ELSE. One Port alone is another thing
+          and is admitted in so many words: '[Port] | Port' (ruled 2027-01-02).
           A FAULT SAYS WHICH LAW, AND WHAT STOOD THERE, and carries its path
           in the spec, so that a program can say it in words of its own.
 MEASURED  hwut's hosts file held against a spec, in a copy of hwut's tree at
@@ -1092,5 +1094,6 @@ GRAVEYARD Built first on the same day, and struck: a name as an object of
           name alone says it. '<required>', '<kind>': '!' and the string do.
           '[ "Port" ]' as a list of HWUCON: no place for '!' and the law.
           The own name in a law beside 'this': two ways to say one thing.
+          One alone as a list of one: a shape the spec did not show.
           Pydantic: it knows no line and column, and turns "5" into 5.
           Generated source on the disk: a second thing to keep in step.

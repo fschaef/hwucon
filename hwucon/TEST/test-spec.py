@@ -204,6 +204,7 @@ KIND_LIST = [
     ("boolean",           ('true', '1')),
     ("any",               ('null', '[ 1, "a" ]', '{ a: 1 }')),
     ("[string]",          ('[ "a", "b" ]', '"a"', '[ ]', '[ "a", 5 ]', 'null')),
+    ("[string] | string", ('[ "a", "b" ]', '"a"', '5', '[ 5 ]')),
     ("[any]",             ('[ 1, [ 2 ], { a: 3 } ]', '{ a: 1 }')),
     ("integer | 'any'",   ('7', '"any"', '"all"')),
     ("integer | 'any': 0 <= this <= 255", ('7', '"any"', '300')),
@@ -296,7 +297,7 @@ def test_sections():
     hosts  { <any host> { <this>: "section: regex(key, '[a-z]+')", port: "integer!" } }
     sign:  "gone -- delete the entry"
     empty  { }
-}""", 'caps { low: 1, high: 2 }, power { supply { volt: 5 } }, env { path: "a", HOME: "/h" }, hosts { a { port: 1 } }, empty { }',
+}""", 'caps { low: 1, high: 2 }, power { supply { volt: 5 } }, env { path: [ "a" ], HOME: "/h" }, hosts { a { port: 1 } }, empty { }',
       '', 'caps { }', 'caps { low: 3, high: 2 }', 'caps: 5', 'caps { high: 1 }, power { supply { amp: 1 }, suply { } }',
       'caps { high: 1 }, env { HOME: 5, path: 6 }', 'caps { high: 1 }, hosts { Alpha { port: 1 }, b { prt: 1 }, c: 5 }',
       'caps { high: 1 }, sign: true, empty { a: 1 }')
@@ -317,13 +318,15 @@ def test_types():
     low:     "Low | null"
     wait:    "[Delay]"
     first:   "Server"
-    backup:  "[Server]"
+    backup:  "[Server] | Server"
+    relay:   "Ports | Port"
     either:  "string | Server"
     full     { <this>: "Server & Login: this.name != this.user", room: "string" }
     tree:    "Folder"
 }
 rule {
     Port:   "integer: 1 <= this <= 65535 -- a TCP port"
+    Ports:  "[Port]: len(this) <= 2"
     Low:    "Port: this < 1024"
     Delay:  "number | null: this > 0"
     Server  { <this>: "section: this.name != 'x'", name: "string!", port: "Port" }
@@ -331,11 +334,12 @@ rule {
     Folder  { files: "[string]", folders: "[Folder]" }
 }""", 'listen: 22, forward: [ 80, 443 ], admin: 8080, low: null, wait: [ 1, null ], first { name: "a", port: 1 }, backup { name: "b" }, either: "c"',
       'listen: 0', 'listen: "x"', 'listen: 1, forward: [ 80, 70000, 0 ]', 'listen: 1, forward: [ 1, 2, 3 ]',
+      'listen: 1, forward: 80', 'listen: 1, relay: 80', 'listen: 1, relay: [ 80 ]', 'listen: 1, relay: [ 1, 2, 3 ]', 'listen: 1, relay: 0',
       'listen: 1, admin: 80', 'listen: 1, admin: 70000', 'listen: 1, low: 2000, wait: [ 1, -1, "x" ]',
       'listen: 1, first { }', 'listen: 1, first { name: "x" }', 'listen: 1, backup: [ { name: "a" }, { port: 0 }, 5, { nme: "b" } ]',
       'listen: 1, either { name: 5 }', 'listen: 1, either: 5', 'listen: 1, either: [ 1 ]',
       'listen: 1, full { name: "a", user: "b", room: "c" }', 'listen: 1, full { name: "a", user: "a" }', 'listen: 1, full { name: "x", user: "b" }',
-      'listen: 1, tree { files: "a", folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }')
+      'listen: 1, tree { files: [ "a" ], folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }')
 
 
 class Limits:
@@ -357,7 +361,7 @@ spec {
 rule { Caps { timeout { <this>: "number | null", <unit>: "s" }, memory: "integer" } }"""
     shown(text)
     spec = spec_of(text, base_db={"rule.Caps": Limits})
-    rig, fault_list = spec.parse('caps { timeout: 5 }\nwrite-dir: "a"\nenv { HOME: "/h", path: "p" }', "rig")
+    rig, fault_list = spec.parse('caps { timeout: 5 }\nwrite-dir: [ "a" ]\nenv { HOME: "/h", path: "p" }', "rig")
     faults(fault_list)
     print("    %r" % (rig,))
     print("    a field per name:  %r, %r" % (rig.write_dir, rig.from_))

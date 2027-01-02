@@ -1,4 +1,4 @@
-    no fault
+    text:1:81: TYPE: 'e.g[1].g' is a list of Both, not a section
     4000 broken specs, 4000 broken texts: read, none raised
     some of the specs still are one: True
     faults without a place: 0

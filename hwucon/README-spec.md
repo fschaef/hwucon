@@ -106,8 +106,7 @@ So your file may use any name it likes, `kind` and `rule` included.
 
 ## Lists
 
-`[string]` is a list of strings. One string alone counts as a list of one. In the
-law, `this` is the whole list:
+`[string]` is a list of strings. In the law, `this` is the whole list:
 
 ```hwucon file=list.spec.hwucon
 spec { tools: "[string]: len(this) <= 3 and unique(this)" }
@@ -118,6 +117,9 @@ $ printf 'tools: [ "gcc", 5 ]\n' > list.conf
 $ hwucon.check list.spec.hwucon list.conf
 list.conf:1:17: TYPE: 'tools[1]' is a string, not 5
 ```
+
+One string alone is no list. Where it may stand too, say so: `"[string] | string"`.
+Your program then gets what stands there, a tuple or a string.
 
 ## Types
 

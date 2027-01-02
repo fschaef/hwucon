@@ -28,13 +28,18 @@
     { a: 1 }               => {'a': 1}
 --- x: "[string]"
     [ "a", "b" ]           => ('a', 'b')
-    "a"                    => ('a',)
+    "a"                    'x' is a list of strings, not "a"
     [ ]                    => ()
     [ "a", 5 ]             'x[1]' is a string, not 5
-    null                   'x' is a string or a list of them, not null
+    null                   'x' is a list of strings, not null
+--- x: "[string] | string"
+    [ "a", "b" ]           => ('a', 'b')
+    "a"                    => 'a'
+    5                      'x' is a list of strings or a string, not 5
+    [ 5 ]                  'x[0]' is a string, not 5
 --- x: "[any]"
     [ 1, [ 2 ], { a: 3 } ] => (1, [2], {'a': 3})
-    { a: 1 }               => ({'a': 1},)
+    { a: 1 }               'x' is a list of values, not a section
 --- x: "integer | 'any'"
     7                      => 7
     "any"                  => 'any'
@@ -50,7 +55,7 @@
 --- x: "string | [integer]"
     "a"                    => 'a'
     [ 1, 2 ]               => (1, 2)
-    5                      => (5,)
+    5                      'x' is a string or a list of integers, not 5
     [ 1, "a" ]             'x[1]' is an integer, not "a"
     [ "a" ]                'x[0]' is an integer, not "a"
 --- x: "string | integer: this != 5"

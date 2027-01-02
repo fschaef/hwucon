@@ -227,6 +227,9 @@ _KIND_TEXT_DB = {"string":  "a string",  "integer": "an integer",
                  "float":   "a number",  "number":  "a number",
                  "boolean": "true or false", "any": "a value",
                  SECTION_KIND: "a section"}
+_LIST_TEXT_DB = {"string":  "strings",  "integer": "integers",
+                 "float":   "numbers",  "number":  "numbers",
+                 "boolean": "true or false", "any": "values"}
 
 
 def _shown(value, quote='"'):
@@ -246,15 +249,17 @@ def _shown(value, quote='"'):
 
 def _kind_text(value):
     """RETURN: str, the kind of the _Value 'value' in words: 'an integer or
-    "any"', 'a Port or a list of them'."""
+    "any"', 'a list of Port or a Port'."""
     part_list = []
     for each in value.alternative_list:
         if each.literal is not _ABSENT:
             part_list.append(_shown(each.literal))
             continue
-        text = _KIND_TEXT_DB.get(each.word) or "%s %s" % (
-                   "an" if each.word[0] in "AEIOUaeiou" else "a", each.word)
-        part_list.append(text + " or a list of them" if each.list_f else text)
+        if each.list_f:
+            part_list.append("a list of %s" % _LIST_TEXT_DB.get(each.word, each.word))
+            continue
+        part_list.append(_KIND_TEXT_DB.get(each.word) or "%s %s" % (
+                         "an" if each.word[0] in "AEIOUaeiou" else "a", each.word))
     return " or ".join(part_list)
 
 
@@ -385,12 +390,10 @@ class _Walk:
 
     def _one(self, alternative, node, at):
         """RETURN: object, what 'node' holds, as the one 'alternative' takes
-        it: a list item by item, one value alone as a list of one; _ABSENT, a
-        fault, which may be noted or not."""
+        it: a list item by item; _ABSENT, a fault, which may be noted or
+        not. One value alone is no list: who admits it says so."""
         if not alternative.list_f: return self._single(alternative, node, at)
-        if not isinstance(node, ListNode):
-            found = self._single(alternative, node, at)
-            return _ABSENT if found is _ABSENT else (found,)
+        if not isinstance(node, ListNode): return _ABSENT
         one       = _Value(at.place, [replace(alternative, list_f=False)], False, None, "")
         item_list = [self._value(one, each, at.item(i))
                      for i, each in enumerate(node.item_list)]
@@ -511,7 +514,7 @@ def _shape_fits(alternative, node):
     """RETURN: bool, True where 'node' is of the shape that 'alternative' is
     of: a section, a list, a scalar of that kind."""
     rule = alternative.rule
-    if isinstance(node, ListNode) and alternative.list_f: return True
+    if alternative.list_f: return isinstance(node, ListNode)
     if isinstance(rule, _Section): return isinstance(node, ObjectNode)
     if isinstance(rule, _Value):
         return any(_shape_fits(each, node) if each.literal is _ABSENT
@@ -1013,8 +1016,8 @@ def parse_spec(source, file, function_db=None, base_db=None):
     if fault_list: return None, fault_list
     words = document.get("words")
     words = [] if words is None else plain._plain(words.node)
-    words = tuple(each for each in (words if isinstance(words, list) else [words])
-                  if isinstance(each, str))
+    words = tuple(each for each in words if isinstance(each, str)) \
+            if isinstance(words, list) else ()
     _, fault_list = _of_a_spec()._walked(document, _Walk(
                         file, _of_a_spec()._function_db, ["<%s>" % each for each in words]))
     if fault_list: return None, fault_list

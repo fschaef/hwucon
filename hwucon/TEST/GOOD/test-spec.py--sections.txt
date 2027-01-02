@@ -8,7 +8,7 @@
         empty  { }
     }
 --- text
-    caps { low: 1, high: 2 }, power { supply { volt: 5 } }, env { path: "a", HOME: "/h" }, hosts { a { port: 1 } }, empty { }
+    caps { low: 1, high: 2 }, power { supply { volt: 5 } }, env { path: [ "a" ], HOME: "/h" }, hosts { a { port: 1 } }, empty { }
   => Document(caps=Caps(low=1, high=2), power=Power(supply=Supply(volt=5)), env=Env(path=('a',), variable={'HOME': '/h'}), hosts={'a': Host(port=1)}, empty=Empty())
 --- text
 
@@ -29,7 +29,7 @@
 --- text
     caps { high: 1 }, env { HOME: 5, path: 6 }
   => text:1:31: TYPE: 'env.HOME' is a string, not 5
-  => text:1:40: TYPE: 'env.path' is a string or a list of them, not 6
+  => text:1:40: TYPE: 'env.path' is a list of strings, not 6
 --- text
     caps { high: 1 }, hosts { Alpha { port: 1 }, b { prt: 1 }, c: 5 }
   => text:1:27: TYPE: 'hosts.Alpha' does not hold: regex(key, '[a-z]+')

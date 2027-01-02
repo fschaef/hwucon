@@ -6,13 +6,15 @@
         low:     "Low | null"
         wait:    "[Delay]"
         first:   "Server"
-        backup:  "[Server]"
+        backup:  "[Server] | Server"
+        relay:   "Ports | Port"
         either:  "string | Server"
         full     { <this>: "Server & Login: this.name != this.user", room: "string" }
         tree:    "Folder"
     }
     rule {
         Port:   "integer: 1 <= this <= 65535 -- a TCP port"
+        Ports:  "[Port]: len(this) <= 2"
         Low:    "Port: this < 1024"
         Delay:  "number | null: this > 0"
         Server  { <this>: "section: this.name != 'x'", name: "string!", port: "Port" }
@@ -21,7 +23,7 @@
     }
 --- text
     listen: 22, forward: [ 80, 443 ], admin: 8080, low: null, wait: [ 1, null ], first { name: "a", port: 1 }, backup { name: "b" }, either: "c"
-  => Document(listen=22, forward=(80, 443), admin=8080, low=None, wait=(1, None), first=Server(name='a', port=1), backup=(Server(name='b', port=None),), either='c', full=None, tree=None)
+  => Document(listen=22, forward=(80, 443), admin=8080, low=None, wait=(1, None), first=Server(name='a', port=1), backup=Server(name='b', port=None), relay=None, either='c', full=None, tree=None)
 --- text
     listen: 0
   => text:1:9: TYPE: 'listen' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
@@ -34,7 +36,22 @@
   => text:1:34: TYPE: 'forward[2]' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
 --- text
     listen: 1, forward: [ 1, 2, 3 ]
-  => text:1:21: TYPE: 'forward' is a Port or a list of them: len(this) <= 2, not a list of 3
+  => text:1:21: TYPE: 'forward' is a list of Port: len(this) <= 2, not a list of 3
+--- text
+    listen: 1, forward: 80
+  => text:1:21: TYPE: 'forward' is a list of Port: len(this) <= 2, not 80
+--- text
+    listen: 1, relay: 80
+  => Document(listen=1, forward=None, admin=None, low=None, wait=None, first=None, backup=None, relay=80, either=None, full=None, tree=None)
+--- text
+    listen: 1, relay: [ 80 ]
+  => Document(listen=1, forward=None, admin=None, low=None, wait=None, first=None, backup=None, relay=(80,), either=None, full=None, tree=None)
+--- text
+    listen: 1, relay: [ 1, 2, 3 ]
+  => text:1:19: TYPE: 'relay' is a list of Port: len(this) <= 2, not a list of 3
+--- text
+    listen: 1, relay: 0
+  => text:1:19: TYPE: 'relay' is an integer: 1 <= this <= 65535, not 0 -- a TCP port
 --- text
     listen: 1, admin: 80
   => text:1:19: TYPE: 'admin' is a Port: this >= 1024, not 80 -- a TCP port
@@ -70,7 +87,7 @@
   => text:1:20: TYPE: 'either' is a string or a Server, not a list of 1
 --- text
     listen: 1, full { name: "a", user: "b", room: "c" }
-  => Document(listen=1, forward=None, admin=None, low=None, wait=None, first=None, backup=None, either=None, full=Full(room='c', name='a', port=None, user='b'), tree=None)
+  => Document(listen=1, forward=None, admin=None, low=None, wait=None, first=None, backup=None, relay=None, either=None, full=Full(room='c', name='a', port=None, user='b'), tree=None)
 --- text
     listen: 1, full { name: "a", user: "a" }
   => text:1:12: TYPE: 'full' does not hold: this.name != this.user; name is "a", user is "a"
@@ -78,6 +95,6 @@
     listen: 1, full { name: "x", user: "b" }
   => text:1:12: TYPE: 'full' does not hold: this.name != 'x'; name is "x"
 --- text
-    listen: 1, tree { files: "a", folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }
-  => text:1:79: VOCABULARY: 'tree.folders[1].folders.file' is no key => files, folders
+    listen: 1, tree { files: [ "a" ], folders: [ { files: [ "b", "c" ] }, { folders { file: "d" } } ] }
+  => text:1:82: TYPE: 'tree.folders[1].folders' is a list of Folder, not a section
 <hwut-end>

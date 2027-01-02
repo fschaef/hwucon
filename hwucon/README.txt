@@ -1379,10 +1379,17 @@ H-94 THE KIND:
      float        a number, made a float: 3 is 3.0
      number       an integer or a float, as it stands
      any          whatever stands there, unseen: a free region
-     [Port]       a list, each item a Port. ONE ALONE IS A LIST OF ONE
-     integer | 'any'      one or the other. The first alternative that fits
-                  is taken. A value that is named is admitted as it is: no
-                  law is asked of it
+     [Port]       a list, each item a Port; one Port alone is none
+     [Port] | Port        one or the other, and the program gets what stands
+                  there, a tuple or a Port. The first alternative that fits
+                  is taken
+     integer | 'any'      a value by its name. It is admitted as it is, the
+                  law is for the others: "integer | 'any': this < 256"
+                  admits 7 and "any", and asks of 7 alone whether it is less
+
+     A law is asked of whichever stands there. What is to be said of the list
+     only, goes into a rule: "Ports | Port", 'Ports: "[Port]: len(this) < 4"'.
+
      gone         "gone -- <text>", alone: the name is refused, and the text
                   says what to write
 
