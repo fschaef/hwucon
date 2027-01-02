@@ -36,6 +36,7 @@ prolog: exit 0
     prolog/hwucon.pro
 rust: exit 0
     rust/Cargo.toml
+    rust/build.rs
     rust/src/hwucon.rs
 verilog_c_testbench: exit 0
     c/hwucon.c

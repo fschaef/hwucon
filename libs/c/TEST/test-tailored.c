@@ -74,7 +74,6 @@ test_forms(void)
     size_t i, k;
     for(i = 0; i < sizeof(TEXT) / sizeof(TEXT[0]); ++i) {
         Tailored whole;
-        int      same_n = 0;
         printf("\n--- %s\n", TEXT[i]);
         BUILD[0].read(TEXT[i], &whole);
         printf("    whole        %s\n", whole.tree);
@@ -82,15 +81,14 @@ test_forms(void)
         for(k = 1; k < BUILD_N; ++k) {
             Tailored it;
             BUILD[k].read(TEXT[i], &it);
-            if( ! strcmp(it.tree, whole.tree) && ! strcmp(it.fault, whole.fault) ) ++same_n;
-            else {
+            if( strcmp(it.tree, whole.tree) || strcmp(it.fault, whole.fault) ) {
                 char* line;
                 printf("    %-12s %s\n", BUILD[k].name, it.tree);
                 for(line = strtok(it.fault, "\n"); line; line = strtok(NULL, "\n")) printf("                 %s\n", line);
             }
             given_back(&it);
         }
-        printf("    the other %d as the whole\n", same_n);
+        printf("    every other build as the whole\n");
         given_back(&whole);
     }
 }
@@ -187,7 +185,7 @@ test_same(void)
         given_back(&whole);
     }
     printf("    texts without a fault: some %s, all %s\n", clean_n ? "yes" : "no", clean_n == 4000 ? "yes" : "no");
-    for(k = 1; k < BUILD_N; ++k)
+    for(k = 1; k < BUILD_N; ++k) if( strcmp(BUILD[k].name, "own") )      /* 'own': the whole one, its memory another */
         printf("    %-12s reads %-15s otherwise than the whole: %d\n", BUILD[k].name,
                read_n[k] == clean_n ? "every one of them," : read_n[k] ? "some of them," : "NONE,", wrong_n[k]);
 }

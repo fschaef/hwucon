@@ -1,6 +1,7 @@
 # SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
 #
-# The HWUCON parser as a crate of its own. It needs nothing but 'std'.
+# The HWUCON parser as a crate of its own. It needs 'alloc', and 'std' for the
+# feature 'stream' alone.
 [package]
 name    = "hwucon"
 version = "0.1.0-alpha.1"
@@ -11,3 +12,33 @@ repository  = "https://github.com/fschaef/hwucon"
 
 [lib]
 path = "src/hwucon.rs"
+
+# A READER TO MEASURE (README H-103): everything is in by default. Whoever
+# counts bytes takes what the texts hold, and the width of an integer:
+#
+#     hwucon = { version = "...", default-features = false, features = ["strings", "int32"] }
+#
+# A form that is not in is a fault where a text holds it, and so is a number
+# that the integer does not hold. Of two widths the greater counts.
+[features]
+default = ["variants", "tables", "strings", "templates", "expressions", "joins", "long_texts", "roman", "utf16",
+           "positions", "fault_texts", "stream", "repr", "int64", "float64"]
+variants    = []                 # 'variants [ ... ]', '@OS.WINDOWS { ... }'
+tables      = []                 # folded tables, 'pins [ a, b ] { ... }'
+strings     = []                 # "..." as a value; a key may always carry quotes
+templates   = ["strings"]        # '$"..."'
+expressions = []                 # '!{ ... }'
+joins       = []                 # '~[ ... ]'
+long_texts  = ["strings"]        # texts of several lines, """..."""
+roman       = []                 # 0rIV
+utf16       = []                 # texts in UTF-16; UTF-8 is always read
+positions   = []                 # the places in the tree; a fault keeps its own
+fault_texts = []                 # what a fault says; its kind and place stay
+stream      = []                 # 'parse_stream', and with it 'std'
+repr        = []                 # 'Value::py_repr'
+int8        = []                 # the width of an integer, 'Int': one at least
+int16       = []
+int32       = []
+int64       = []
+float32     = []                 # floats, and their width, 'Float'
+float64     = []

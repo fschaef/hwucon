@@ -1,0 +1,5 @@
+    whole   a small text of 122 bytes: all given back: true, below 8 KB at its peak: true
+    whole   a rich text of 498 bytes: all given back: true, below 48 KB at its peak: true
+    device  a small text of 122 bytes: all given back: true, below 4 KB at its peak: true
+    device  a rich text of 498 bytes: all given back: true, below 16 KB at its peak: true
+<hwut-end>

@@ -17,6 +17,42 @@ SUPPORT     = $(ROOT)/build/support/rust/rust
 	+$(RUSTC) $(RUSTFLAGS) --crate-type bin --extern hwut=build-$*/libhwut.rlib \
 	          --extern hwucon=build-$*/libhwucon.rlib -L build-$* -o $@ $<
 
+#  ONE PROGRAM, THE PARSER IN IT ONCE PER SET OF FEATURES ('../Cargo.toml', README
+#  H-103): 'tailored.rs' is compiled per build, each with a parser of its own.
+#  '../build.rs' says, as it does to cargo, which switches the features are. A
+#  warning in any of them is an error, and so is a number that overflows.
+ALL      = variants tables strings templates expressions joins long_texts roman utf16 positions fault_texts stream repr
+NUMBERS  = int64 float64
+FEATURES_whole       = $(ALL) $(NUMBERS)
+FEATURES_strings     = $(filter-out strings templates long_texts,$(ALL)) $(NUMBERS)
+FEATURES_floats      = $(ALL) int64
+FEATURES_all         = int64
+FEATURES_int32       = $(ALL) int32 float64
+FEATURES_int16       = $(ALL) int16 float64
+FEATURES_int8        = $(ALL) int8  float64
+FEATURES_float32     = $(ALL) int64 float32
+FEATURES_device      = strings int32 float32
+ONE_LESS = variants tables templates expressions joins long_texts roman utf16 positions fault_texts stream repr
+$(foreach form,$(ONE_LESS),$(eval FEATURES_$(form) = $(filter-out $(form),$(ALL)) $(NUMBERS)))
+BUILDS   = whole strings floats all int32 int16 int8 float32 device $(ONE_LESS)
+CHECKED  = --edition 2021 -C debug-assertions=on -C strip=debuginfo -D warnings
+AT       = build-tailored
+
+$(AT)/features: $(HWUCON)/build.rs
+	mkdir -p $(AT)
+	+$(RUSTC) $(RUSTFLAGS) -o $@ $<
+
+$(AT)/libtailored_%.rlib: tailored.rs $(HWUCON)/src/hwucon.rs $(AT)/features Makefile
+	env $(foreach feature,$(FEATURES_$*),CARGO_FEATURE_$(shell echo $(feature) | tr a-z A-Z)=1) $(AT)/features > $(AT)/$*.said
+	sed -n 's/^cargo:rustc-cfg=/--cfg=/p' $(AT)/$*.said > $(AT)/$*.switches
+	+$(RUSTC) $(CHECKED) @$(AT)/$*.switches --crate-type rlib --crate-name hwucon_$* -o $(AT)/libhwucon_$*.rlib $(HWUCON)/src/hwucon.rs
+	+$(RUSTC) $(CHECKED) @$(AT)/$*.switches --crate-type rlib --crate-name tailored_$* --extern hwucon=$(AT)/libhwucon_$*.rlib -o $@ tailored.rs
+
+test-tailored.exe: test-tailored.rs $(BUILDS:%=$(AT)/libtailored_%.rlib) $(SUPPORT)/src/lib.rs
+	+$(RUSTC) $(RUSTFLAGS) --crate-type rlib --crate-name hwut -o $(AT)/libhwut.rlib $(SUPPORT)/src/lib.rs
+	+$(RUSTC) $(RUSTFLAGS) --crate-type bin --extern hwut=$(AT)/libhwut.rlib \
+	          $(foreach build,$(BUILDS),--extern tailored_$(build)=$(AT)/libtailored_$(build).rlib) -L $(AT) -o $@ $<
+
 $(SUPPORT)/src/lib.rs:
 	sh $(ROOT)/adm/support.sh rust
 

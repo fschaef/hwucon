@@ -1,7 +1,7 @@
 
 --- a: 1, b: true, c: null, d: [ 1, [ ] ], e { f.g: 0x1F }
     whole        { a: 1 b: true c: null d: [ 1 [ ] ] e: { f: { g: 31 } } }
-    the other 21 as the whole
+    every other build as the whole
 
 --- a: "x", b: 1
     whole        { a: "x" b: 1 }
@@ -9,7 +9,7 @@
                  1:4 REFUSED: this reader is built without strings
     all          { b: 1 }
                  1:4 REFUSED
-    the other 19 as the whole
+    every other build as the whole
 
 --- a: $"x", b: 1
     whole        { a: "x" b: 1 }
@@ -21,7 +21,7 @@
                  1:4 REFUSED
     device       { b: 1 }
                  1:4 REFUSED
-    the other 17 as the whole
+    every other build as the whole
 
 --- a: !{ 1 + 2 * 3 }, b: 1
     whole        { a: 7 b: 1 }
@@ -31,7 +31,7 @@
                  1:4 REFUSED
     device       { b: 1 }
                  1:4 REFUSED
-    the other 18 as the whole
+    every other build as the whole
 
 --- a: [ 1, 2 ], b: ~[ {a}, 3 ], c: 1
     whole        { a: [ 1 2 ] b: [ 1 2 3 ] c: 1 }
@@ -41,7 +41,7 @@
                  1:17 REFUSED
     device       { a: [ 1 2 ] c: 1 }
                  1:17 REFUSED
-    the other 18 as the whole
+    every other build as the whole
 
 --- a: """
    x
@@ -58,7 +58,7 @@ b: 1
                  1:4 REFUSED
     device       { b: 1 }
                  1:4 REFUSED
-    the other 17 as the whole
+    every other build as the whole
 
 --- a: $"""
    x }
@@ -78,7 +78,7 @@ b: 1
                  1:4 REFUSED
     device       { b: 1 }
                  1:4 REFUSED
-    the other 15 as the whole
+    every other build as the whole
 
 --- a: 1.5, b: 1
     whole        { a: 1.5f b: 1 }
@@ -86,7 +86,7 @@ b: 1
                  1:4 REFUSED: '1.5' is a float: this reader is built without floats
     all          { b: 1 }
                  1:4 REFUSED
-    the other 19 as the whole
+    every other build as the whole
 
 --- a: 0rXIV, b: 1
     whole        { a: 14 b: 1 }
@@ -96,7 +96,7 @@ b: 1
                  1:4 REFUSED
     device       { b: 1 }
                  1:4 REFUSED
-    the other 18 as the whole
+    every other build as the whole
 
 --- a [ x, y ] { r: [ 1, 2 ]
  s: [ 3, 4 ] }
@@ -108,7 +108,7 @@ b: 1
                  1:1 REFUSED
     device       { b: 1 }
                  1:1 REFUSED
-    the other 18 as the whole
+    every other build as the whole
 
 --- variants [ @OS [ WINDOWS ] ]
 a: 1
@@ -126,20 +126,20 @@ b: 1
     device       { a: 1 b: 1 }
                  1:1 REFUSED
                  3:1 REFUSED
-    the other 18 as the whole
+    every other build as the whole
 
 --- given { k: 1 }
 a: 1
     whole        { a: 1 }
-    the other 21 as the whole
+    every other build as the whole
 
 --- "a key": 1, "b" { c: 2 }
     whole        { a key: 1 b: { c: 2 } }
-    the other 21 as the whole
+    every other build as the whole
 
 --- a: 1
 b c: 2
 d: 3
     whole        { a: 1 b c: 2 d: 3 }
-    the other 21 as the whole
+    every other build as the whole
 <hwut-end>

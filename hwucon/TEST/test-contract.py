@@ -109,7 +109,9 @@ PORTS = os.path.join(_cur, "libs")
 #  second run on one tree finds 'erlang/hwucon.beam' of the first.
 BUILT_SUFFIXES = (".beam", ".class", ".dyn_hi", ".dyn_o", ".exe", ".hi", ".mod",
                   ".o", ".pyc", ".rlib", ".so")
-NOT_A_MODULE = ("README", "RATIONALE", "INTERNALS", "hwut", "Makefile", "go")
+#  Names of the build, which a parser may speak of: 'Cargo.toml', 'build.rs'.
+NOT_A_MODULE = ("README", "RATIONALE", "INTERNALS", "hwut", "Makefile", "go",
+                "Cargo", "build")
 
 
 def port_file_db(port):

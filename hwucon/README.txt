@@ -1574,7 +1574,7 @@ The validator is the reference's alone (Python). A spec is HWUCON: each of
 the other implementations reads it.
 
 ______________________________________________________________________________
-20 A READER TO MEASURE: THE C PARSER FOR A SMALL DEVICE
+20 A READER TO MEASURE: THE PARSERS OF C AND RUST FOR A SMALL DEVICE
 ______________________________________________________________________________
 
 H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
@@ -1611,8 +1611,9 @@ H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
      WHAT IS READ, EVERY READER READS ALIKE (H-4). A form that is left out is
      a fault of the kind REFUSED where a text holds it: never read as
      something else, never passed over. So is an integer that the one the
-     parser is built with does not hold (ruled 2027-01-02): '0xFFFF_FFFF' is 4294967295 everywhere, and a fault with 32 bits,
-     never -1. A 32-bit float is the nearest there is; one beyond is a fault.
+     parser is built with does not hold (ruled 2027-01-02): '0xFFFF_FFFF' is
+     4294967295 everywhere, and a fault with 32 bits, never -1. A 32-bit
+     float is the nearest there is; one beyond is a fault.
 
      A PROGRAM AND A PARSER BUILT WITH OTHER SWITCHES DO NOT LINK, where the
      tree would look different.
@@ -1634,3 +1635,36 @@ H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
      The floats' 19 KB are the C library's 'strtof'. A scalar takes 24 bytes
      in the first, 8 in the others.
      shown by: tailored 'forms', 'numbers', 'same', 'memory' (C)
+
+H-104 THE RUST PARSER IS TAILORED ALIKE, by the features of its crate. By
+     default all are in. Who counts bytes asks for what the texts hold, and
+     for the width of an integer, one at least:
+
+         hwucon = { ..., default-features = false,
+                    features = ["strings", "int32"] }
+
+         variants  tables  strings  templates  expressions  joins
+         long_texts  roman  utf16  positions  fault_texts  stream  repr
+         int8  int16  int32  int64           'hwucon::Int'
+         float32  float64                    'hwucon::Float'; neither, no
+                                             floats
+
+     A FEATURE BRINGS IN, as cargo has it: where two crates of one program ask
+     for different ones both are served, and of two widths the greater counts.
+     What is left out is refused in C's words, character for character.
+     Without cargo the same is said by switches that leave out, '--cfg
+     hwucon_without_<form>': 'src/hwucon.rs' names them.
+
+     'stream' ALONE NEEDS 'std'; without it 'alloc' is enough, and the memory
+     is the program's '#[global_allocator]'.
+
+     MEASURED 2027-01-02 as above, the flash linked for a Cortex-M4 with
+     'opt-level = "s"', 'lto' and 'panic = "abort"', 'core' and 'alloc'
+     within:
+
+         build                                  heap     stack    flash
+         whole, but for the stream              2.9 KB   4.1 KB   119 KB
+         "strings", "int32"                     1.7 KB   1.6 KB   27.7 KB
+         the same, and "float32"                1.7 KB   1.6 KB   44.7 KB
+
+     shown by: tailored 'forms', 'numbers', 'same', 'memory' (Rust)

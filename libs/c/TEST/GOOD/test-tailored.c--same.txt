@@ -19,5 +19,4 @@
     int8         reads some of them,   otherwise than the whole: 0
     float32      reads every one of them, otherwise than the whole: 0
     device       reads some of them,   otherwise than the whole: 0
-    own          reads every one of them, otherwise than the whole: 0
 <hwut-end>

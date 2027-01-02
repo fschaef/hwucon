@@ -69,6 +69,10 @@ usual one takes 13 KB of flash on a Cortex-M4, the C library included
 
     cc -DHWUCON_WITHOUT_ALL -DHWUCON_WITH_STRINGS -DHWUCON_INT_BITS=32 ...
 
+The Rust parser does the same by the features of its crate, without `std`:
+
+    hwucon = { ..., default-features = false, features = ["strings", "int32"] }
+
 One package, one number, from this repository alone.
 
 ## Colours in an editor

@@ -1173,3 +1173,31 @@ GRAVEYARD One file per form, joined by the linker: the forms meet in the same
           functions, and a file left out is an unresolved name, no fault.
           Globs and regular expressions as a switch: the parser has none; they
           are the laws' of a spec, and those are Python's alone so far.
+
+T-57  THE RUST PARSER IS BUILT WITH WHAT A PROJECT NEEDS (2027-01-02)
+PROBLEM   Ordered together with T-56. MEASURED: the configuration of 259 bytes
+          took 7.8 KB of heap on 32 bits, and the parser asked for 'std'. Every
+          line stood twice in memory, as text and as characters, each string
+          value copied its line, the tree was copied out of the parse, and the
+          roman numerals were a set of 4000 texts.
+DECISION  First what every text pays: one line of characters at a time, the tree
+          moved and not copied, places of 32 bits, a path only where the text
+          holds an '@'. 2.9 KB; 40000 random texts are read as before.
+          Then FEATURES OF CARGO THAT BRING IN, switches of the source that
+          LEAVE OUT, 'build.rs' between them: cargo unites the features that
+          the crates of a program ask for, so a feature must only ever add; and
+          a plain 'rustc hwucon.rs', as hwut's demonstration calls it, builds
+          the whole reader. README H-104.
+          NO WIDTH NAMED IS AN ERROR of the build: a width by default would be
+          taken away again by a crate that asks for a narrower one.
+          'if FORM { ... }' on a constant, not '#[cfg]', wherever no field of
+          the tree is meant: each build checks every line, the compiler drops
+          what cannot be reached.
+PROOF     'test-tailored.rs': 21 builds in one program, overflow checked. Three of
+          its four choices are C's, text for text, and held against C's GOOD
+          files: both ports are tailored alike.
+COST      'Position.line' and '.column' are 'u32' where they were 'i64'. The flash
+          is twice C's for the same forms: 'core' checks each index and says
+          where.
+GRAVEYARD A feature per thing left out ('no-variants'): two crates of one program
+          would take from each other.
