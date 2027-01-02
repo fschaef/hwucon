@@ -3,6 +3,7 @@ on: { push: { branches: [deb-a3] } }
 jobs:
   deb:
     runs-on: ubuntu-24.04
+    permissions: { contents: write }
     steps:
       - env: { TOKEN: "${{ github.token }}" }
         run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" .
@@ -14,3 +15,9 @@ jobs:
           sh adm/trial-deb.sh "$RUNNER_TEMP/debian"
       - uses: actions/upload-artifact@v4
         with: { name: debian, path: "${{ runner.temp }}/debian/" }
+      - name: onto the release 0.1.0a3, the proven file and no other
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd "$RUNNER_TEMP/debian"
+          echo "be81362bc9fc3810e9746a6fcff35ce53d3de9eb809dc2cae5716cacf71e77ad  python3-hwucon_0.1.0~a3_all.deb" | sha256sum -c
+          gh release upload hwucon-0.1.0a3 ./*.deb --repo "$GITHUB_REPOSITORY"
