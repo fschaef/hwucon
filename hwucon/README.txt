@@ -1610,8 +1610,8 @@ H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
 
      WHAT IS READ, EVERY READER READS ALIKE (H-4). A form that is left out is
      a fault of the kind REFUSED where a text holds it: never read as
-     something else, never passed over. So is an integer that the bits do not
-     hold: '0xFFFF_FFFF' is 4294967295 everywhere, and a fault with 32 bits,
+     something else, never passed over. So is an integer that the one the
+     parser is built with does not hold (ruled 2027-01-02): '0xFFFF_FFFF' is 4294967295 everywhere, and a fault with 32 bits,
      never -1. A 32-bit float is the nearest there is; one beyond is a fault.
 
      A PROGRAM AND A PARSER BUILT WITH OTHER SWITCHES DO NOT LINK, where the

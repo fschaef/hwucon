@@ -1157,8 +1157,9 @@ DECISION  Ordered 2027-01-02. First what every text pays, without a switch:
           Then a switch per form and the widths of the numbers ("tailor the
           data types"), by the preprocessor: README H-103.
           A FORM LEFT OUT IS A FAULT, AND SO IS A NUMBER THE BITS DO NOT HOLD.
-          A tailored reader says less, never otherwise. Hexadecimal keeps its
-          value: with 32 bits '0xE000_E010' is a fault, though its pattern
+          A tailored reader says less, never otherwise. WHAT FITS IS DECIDED BY
+          THE INTEGER THE PARSER IS BUILT WITH (ruled 2027-01-02). Hexadecimal
+          keeps its value: with 32 bits '0xE000_E010' is a fault, though its pattern
           would fit; read as -536813552 it would be another number in every
           expression above it.
           'HWUCON_RESIZE' at compile time, not the slot 'allocator' of
