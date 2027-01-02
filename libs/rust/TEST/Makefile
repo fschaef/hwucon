@@ -53,6 +53,13 @@ test-tailored.exe: test-tailored.rs $(BUILDS:%=$(AT)/libtailored_%.rlib) $(SUPPO
 	+$(RUSTC) $(RUSTFLAGS) --crate-type bin --extern hwut=$(AT)/libhwut.rlib \
 	          $(foreach build,$(BUILDS),--extern tailored_$(build)=$(AT)/libtailored_$(build).rlib) -L $(AT) -o $@ $<
 
+#  A parser whose memory is set aside.
+test-room.exe: test-room.rs $(HWUCON)/src/hwucon.rs $(SUPPORT)/src/lib.rs
+	mkdir -p build-room
+	+$(RUSTC) $(RUSTFLAGS) --crate-type rlib --crate-name hwut -o build-room/libhwut.rlib $(SUPPORT)/src/lib.rs
+	+$(RUSTC) $(RUSTFLAGS) -D warnings --cfg hwucon_static_memory --crate-type rlib --crate-name hwucon -o build-room/libhwucon.rlib $(HWUCON)/src/hwucon.rs
+	+$(RUSTC) $(RUSTFLAGS) --crate-type bin --extern hwut=build-room/libhwut.rlib --extern hwucon=build-room/libhwucon.rlib -o $@ $<
+
 $(SUPPORT)/src/lib.rs:
 	sh $(ROOT)/adm/support.sh rust
 

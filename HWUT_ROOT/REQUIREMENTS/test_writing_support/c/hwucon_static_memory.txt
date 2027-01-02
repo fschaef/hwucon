@@ -1,0 +1,2 @@
+The C parser needs no heap: it reads within the bytes that are set aside when it is built. A text that they do not hold is a fault and an empty document, never an abort, and what the parse took is free again.
+README of hwucon, H-105; ruled 2027-01-02.

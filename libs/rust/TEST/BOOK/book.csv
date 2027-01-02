@@ -1,4 +1,4 @@
-# vut-register 5 generation:44 apps:8 marks:0=3,1=5,2=5,3=7,4=7,5=2,6=3,7=4
+# vut-register 5 generation:49 apps:9 marks:0=3,1=5,2=5,3=7,4=7,5=2,6=3,7=4,8=4
 test;choice;stain;test_id;choice_id
 test-access.rs;positions;;0;0
 ;sources;;0;1
@@ -13,6 +13,10 @@ test-relations.rs;derived;;2;0
 ;relation-faults;;2;2
 ;relations;;2;3
 ;template;;2;4
+test-room.rs;again;;8;2
+;caller;;8;3
+;random;;8;1
+;sizes;;8;0
 test-structure.rs;binding;;3;0
 ;blanks;;3;1
 ;comments;;3;2

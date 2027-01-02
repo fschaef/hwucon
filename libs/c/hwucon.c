@@ -122,19 +122,158 @@ typedef int HwuconFloat;                               /* none is ever read */
 
 /* -------------------------------------------------------------- the memory */
 /* ALL OF IT COMES FROM HERE. 'HWUCON_RESIZE' is the program's own where it
- * names one ('hwucon.h'), else the C library's.                            */
-#ifdef HWUCON_RESIZE
+ * names one ('hwucon.h'), else the C library's -- or 'HWUCON_STATIC_BYTES' say
+ * how much is set aside, and neither is called.                            */
+#ifdef HWUCON_STATIC_BYTES
+#   include <setjmp.h>
+#   ifdef HWUCON_RESIZE
+#       error "hwucon: HWUCON_STATIC_BYTES and HWUCON_RESIZE exclude each other"
+#   endif
+/* THE ROOM: blocks without a gap between them, each behind a word that holds
+ * its length, a multiple of HWUCON_ALIGN, and below that two marks.        */
+typedef union { void* p; size_t n; HwuconInt i; HwuconFloat f; } HwuconAlign;
+struct HwuconAligned { char c; HwuconAlign a; };
+#   define HWUCON_ALIGN    offsetof(struct HwuconAligned, a)
+#   define HWUCON_WORD     sizeof(size_t)
+#   define HWUCON_USED     ((size_t)1)
+#   define HWUCON_FRESH    ((size_t)2)     /* since '_room_open'             */
+#   define HWUCON_LENGTH(H) (*(size_t*)(void*)(H) & ~(size_t)3)
+#   define HWUCON_MARK(H)   (*(size_t*)(void*)(H) &  (size_t)3)
+
+#   ifndef HWUCON_ROOM_BYTES                       /* a test may say fewer  */
+#       define HWUCON_ROOM_BYTES sizeof(_room)
+#   endif
+static HwuconAlign _room[((HWUCON_STATIC_BYTES) + sizeof(HwuconAlign) - 1) / sizeof(HwuconAlign)];
+static jmp_buf*    _room_out;                      /* where a full room leads */
+static int         _room_short_f;                  /* a symbol found no room  */
+
+static unsigned char*
+_room_begin(void)
+/* RETURN: the first block's word, so placed that what is behind it is
+ *         aligned.                                                         */
+{
+    unsigned char* begin = (unsigned char*)_room + (HWUCON_ALIGN - HWUCON_WORD % HWUCON_ALIGN) % HWUCON_ALIGN;
+    size_t         n     = (HWUCON_ROOM_BYTES - (size_t)(begin - (unsigned char*)_room)) / HWUCON_ALIGN * HWUCON_ALIGN;
+    if( ! *(size_t*)(void*)begin ) *(size_t*)(void*)begin = n;      /* never used: one free block */
+    return begin;
+}
+
+static unsigned char*
+_room_end(void)
+/* RETURN: the byte behind the last block.                                  */
+{
+    unsigned char* begin = (unsigned char*)_room + (HWUCON_ALIGN - HWUCON_WORD % HWUCON_ALIGN) % HWUCON_ALIGN;
+    return begin + (HWUCON_ROOM_BYTES - (size_t)(begin - (unsigned char*)_room)) / HWUCON_ALIGN * HWUCON_ALIGN;
+}
+
+static unsigned char*
+_room_block(const void* block)
+/* RETURN: the word of 'block'; NULL, 'block' does not stand in the room.   */
+{
+    const unsigned char* at = (const unsigned char*)block;
+    return block && at > (unsigned char*)_room && at < _room_end() ? (unsigned char*)block - HWUCON_WORD : NULL;
+}
+
+static size_t
+_room_joined(unsigned char* head)
+/* RETURN: the length of the free block 'head', the free ones behind it now
+ *         part of it.                                                      */
+{
+    unsigned char* end = _room_end();
+    size_t         n   = HWUCON_LENGTH(head);
+    while( head + n < end && ! (HWUCON_MARK(head + n) & HWUCON_USED) ) n += HWUCON_LENGTH(head + n);
+    *(size_t*)(void*)head = n;
+    return n;
+}
+
+static void
+_room_cut(unsigned char* head, size_t length, size_t need, size_t mark)
+/* RETURN: nothing; the first 'need' of the 'length' bytes at 'head' are a block
+ *         in use, what is left is a free one.                              */
+{
+    if( length > need ) *(size_t*)(void*)(head + need) = length - need;
+    *(size_t*)(void*)head = need | HWUCON_USED | mark;
+}
+
+static void*
+_room_taken(size_t need, size_t mark)
+/* RETURN: a new block of 'need' bytes, its word among them: the first free one
+ *         that holds it. NULL, none does.                                  */
+{
+    unsigned char* head = _room_begin();
+    unsigned char* end  = _room_end();
+    while( head < end ) {
+        if( ! (HWUCON_MARK(head) & HWUCON_USED) ) {
+            size_t length = _room_joined(head);
+            if( length >= need ) { _room_cut(head, length, need, mark); return head + HWUCON_WORD; }
+        }
+        head += HWUCON_LENGTH(head);
+    }
+    return NULL;
+}
+
+static void*
+_room_resized(void* block, size_t size)
+/* RETURN: 'size' bytes that hold what 'block' held; NULL, no room is left, and
+ *         'block' stands as it did.                                        */
+{
+    unsigned char* head = _room_block(block);
+    size_t         need = (size + HWUCON_WORD + HWUCON_ALIGN - 1) / HWUCON_ALIGN * HWUCON_ALIGN;
+    size_t         length, mark;
+    void*          result;
+    if( size > HWUCON_ROOM_BYTES ) return NULL;
+    if( ! head ) {
+        /* what stands outside is the one fault '_room_fault' keeps there   */
+        result = _room_taken(need, _room_out ? HWUCON_FRESH : 0);
+        if( result && block ) memcpy(result, block, size < sizeof(HwuconFault) ? size : sizeof(HwuconFault));
+        return result;
+    }
+    mark   = HWUCON_MARK(head);
+    length = HWUCON_LENGTH(head);
+    if( length < need && head + length < _room_end() && ! (HWUCON_MARK(head + length) & HWUCON_USED) ) {
+        size_t further = _room_joined(head + length);
+        if( length + further >= need ) length += further;
+    }
+    if( length >= need ) { _room_cut(head, length, need, mark & HWUCON_FRESH); return block; }
+    result = _room_taken(need, mark & HWUCON_FRESH);          /* as old as it was */
+    if( ! result ) return NULL;
+    memcpy(result, block, length - HWUCON_WORD);
+    *(size_t*)(void*)head = length;
+    return result;
+}
+
+static int
+_room_fresh_f(const void* block)
+/* RETURN: 1, 'block' was taken since '_room_open'; 0, it is older, or none. */
+{ unsigned char* head = _room_block(block); return head && (HWUCON_MARK(head) & HWUCON_FRESH); }
+
+static void
+_room_closed(int kept_f)
+/* RETURN: nothing; what was taken since '_room_open' is kept, or free again. */
+{
+    unsigned char* head = _room_begin();
+    unsigned char* end  = _room_end();
+    _room_out = NULL;
+    for(; head < end; head += HWUCON_LENGTH(head))
+        if( HWUCON_MARK(head) & HWUCON_FRESH ) *(size_t*)(void*)head = HWUCON_LENGTH(head) | (kept_f ? HWUCON_USED : 0);
+}
+#else
+#   ifdef HWUCON_RESIZE
 extern void* HWUCON_RESIZE(void* block, size_t size);
-#endif
-#ifndef HWUCON_OUT_OF_MEMORY
-#   define HWUCON_OUT_OF_MEMORY() abort()
+#   endif
+#   ifndef HWUCON_OUT_OF_MEMORY
+#       define HWUCON_OUT_OF_MEMORY() abort()
+#   endif
 #endif
 
 static void
 _given_back(void* block)
 /* RETURN: nothing; the memory of 'block' is free again. NULL: none was.    */
 {
-#   ifdef HWUCON_RESIZE
+#   if defined(HWUCON_STATIC_BYTES)
+    unsigned char* head = _room_block(block);
+    if( head ) *(size_t*)(void*)head = HWUCON_LENGTH(head);
+#   elif defined(HWUCON_RESIZE)
     if( block ) (void)HWUCON_RESIZE(block, 0);
 #   else
     free(block);
@@ -144,16 +283,22 @@ _given_back(void* block)
 static void*
 _resized(void* block, size_t size)
 /* RETURN: 'size' bytes, at least one, that hold what 'block' held; never NULL:
- *         where no memory is left, HWUCON_OUT_OF_MEMORY decides.           */
+ *         where no memory is left, HWUCON_OUT_OF_MEMORY decides -- and with
+ *         HWUCON_STATIC_BYTES the function that the program called ends.   */
 {
     void* result;
     if( ! size ) size = 1;
-#   ifdef HWUCON_RESIZE
-    result = HWUCON_RESIZE(block, size);
+#   if defined(HWUCON_STATIC_BYTES)
+    result = _room_resized(block, size);
+    if( ! result ) longjmp(*_room_out, 1);
 #   else
+#       ifdef HWUCON_RESIZE
+    result = HWUCON_RESIZE(block, size);
+#       else
     result = realloc(block, size);
-#   endif
+#       endif
     if( ! result ) HWUCON_OUT_OF_MEMORY();
+#   endif
     return result;
 }
 
@@ -230,8 +375,9 @@ _fault_add(HwuconFaultList* list, HwuconFaultKind kind, const char* file, Hwucon
 /* RETURN: nothing; one fault more stands at the list's end, 'message' its own. */
 {
     if( list->n == list->capacity ) {
-        list->capacity = list->capacity ? 2 * list->capacity : 4;
-        list->fault    = _resized(list->fault, list->capacity * sizeof(HwuconFault));
+        size_t n = list->capacity ? 2 * list->capacity : 4;
+        list->fault    = _resized(list->fault, n * sizeof(HwuconFault));
+        list->capacity = n;
     }
     list->fault[list->n].kind     = kind;
     list->fault[list->n].file     = file;
@@ -298,27 +444,34 @@ static HwuconNode*
 _scalar(HwuconValueKind value_kind, HwuconPosition position)
 { HwuconNode* n = _node(HWUCON_SCALAR, position); n->value_kind = value_kind; return n; }
 
+static void
+_scalar_free(HwuconNode* self)
+/* RETURN: nothing; the scalar is given back, and its text.                 */
+{
+#   if HWUCON_STRINGS
+    if( self->value_kind == HWUCON_STR ) _given_back(self->value.s);
+#   endif
+    _given_back(self);
+}
+
 void
 HwuconNode_free(HwuconNode* self)
 /* RETURN: nothing; the node and every node below it are given back.        */
 {
-    /* ITS OWN STACK, as the parse's: a tree as deep as memory allows is
-     * given back without the call stack (2026-12-20).                      */
-    HwuconNode** stack = NULL;
-    size_t      n = 0, size = 0, i;
-    if( ! self ) return;
-#   define HWUCON_FREE_PUSH(NODE) do { HwuconNode* node_ = (NODE); if( node_ ) { \
-        if( n == size ) { size = size ? 2 * size : 16; stack = _resized(stack, size * sizeof(*stack)); } \
-        stack[n++] = node_; } } while( 0 )
+    /* NO CALL STACK, a tree may be as deep as memory allows (2026-12-20), AND NO
+     * NEW MEMORY: what waits is a chain through the nodes themselves, the
+     * next one where a list or an object keeps its capacity.               */
+    HwuconNode* waiting = NULL;
+    size_t      i;
+#   define HWUCON_NEXT(NODE) (*((NODE)->kind == HWUCON_LIST ? &(NODE)->item_capacity : &(NODE)->entry_capacity))
+#   define HWUCON_FREE_PUSH(NODE) do { HwuconNode* node_ = (NODE); \
+        if( node_ && node_->kind == HWUCON_SCALAR ) _scalar_free(node_); \
+        else if( node_ ) { HWUCON_NEXT(node_) = (size_t)waiting; waiting = node_; } } while( 0 )
     HWUCON_FREE_PUSH(self);
-    while( n ) {
-        HwuconNode* node = stack[--n];
-        if( node->kind == HWUCON_SCALAR ) {
-#           if HWUCON_STRINGS
-            if( node->value_kind == HWUCON_STR ) _given_back(node->value.s);
-#           endif
-        }
-        else if( node->kind == HWUCON_LIST ) {
+    while( waiting ) {
+        HwuconNode* node = waiting;
+        waiting = (HwuconNode*)HWUCON_NEXT(node);
+        if( node->kind == HWUCON_LIST ) {
             for(i = 0; i < node->item_n; ++i) HWUCON_FREE_PUSH(node->item[i]);
             _given_back(node->item);
         } else {
@@ -333,7 +486,7 @@ HwuconNode_free(HwuconNode* self)
         _given_back(node);
     }
 #   undef HWUCON_FREE_PUSH
-    _given_back(stack);
+#   undef HWUCON_NEXT
 }
 
 HwuconEntry*
@@ -493,8 +646,9 @@ static void
 _append_entry(HwuconNode* object, char* key, HwuconPosition key_position, HwuconNode* node)
 {
     if( object->entry_n == object->entry_capacity ) {
-        object->entry_capacity = object->entry_capacity ? 2 * object->entry_capacity : 4;
-        object->entry = _resized(object->entry, object->entry_capacity * sizeof(HwuconEntry));
+        size_t n = object->entry_capacity ? 2 * object->entry_capacity : 4;
+        object->entry = _resized(object->entry, n * sizeof(HwuconEntry));
+        object->entry_capacity = n;
     }
     object->entry[object->entry_n].key          = key;
     HWUCON_PLACED(object->entry[object->entry_n].key_position, key_position);
@@ -548,6 +702,43 @@ _node_copy(const HwuconNode* node)
     return result;
 }
 
+#ifdef HWUCON_STATIC_BYTES
+/* A FUNCTION THAT THE PROGRAM CALLS ENDS WHERE THE ROOM IS FULL, as FAILED says:
+ * what it took is free again -- by '_room_closed', last, for till then the
+ * blocks tell what is the caller's. One that has no fault list says so to the
+ * next parse.                                                              */
+#   define HWUCON_OPEN(FAILED) jmp_buf out_; _room_out = &out_; if( setjmp(out_) ) { FAILED; }
+#   define HWUCON_CLOSE()      _room_closed(1)
+static HwuconNode _no_table;                       /* stands for one without room */
+
+static HwuconNode*
+_table_lacking(void)
+/* RETURN: an empty object outside the room; the next parse says why.       */
+{ _room_closed(0); _room_short_f = 1; _no_table.kind = HWUCON_OBJECT; return &_no_table; }
+#else
+#   define HWUCON_OPEN(FAILED)
+#   define HWUCON_CLOSE()
+#endif
+
+static HwuconNode*
+_empty_object(void)
+/* RETURN: a new object without an entry, at 1:1.                           */
+{ HwuconPosition p; p.line = 1; p.column = 1; return _node(HWUCON_OBJECT, p); }
+
+static HwuconNode*
+_givens(const HwuconNode* document)
+/* RETURN: as 'Hwucon_givens', one that states some.                        */
+{
+    HwuconNode* result = document->given ? _node_copy(document->given) : _empty_object();
+#   if HWUCON_VARIANTS
+    size_t      i;
+    result->variant_n = document->variant_n;
+    result->variant   = document->variant_n ? _memory(document->variant_n * sizeof(char*)) : NULL;
+    for(i = 0; i < document->variant_n; ++i) result->variant[i] = _copied(document->variant[i]);
+#   endif
+    return result;
+}
+
 HwuconNode*
 Hwucon_givens(const HwuconNode* document)
 /* RETURN: a new object, the SYMBOL TABLE of the text (README H-75): the keys
@@ -557,17 +748,15 @@ Hwucon_givens(const HwuconNode* document)
 {
     HwuconNode* result;
 #   if HWUCON_VARIANTS
-    size_t      i;
     if( ! document->given && ! document->variant_n ) return NULL;
 #   else
     if( ! document->given ) return NULL;
 #   endif
-    result = document->given ? _node_copy(document->given) : Hwucon_symbol_table();
-#   if HWUCON_VARIANTS
-    result->variant_n = document->variant_n;
-    result->variant   = document->variant_n ? _memory(document->variant_n * sizeof(char*)) : NULL;
-    for(i = 0; i < document->variant_n; ++i) result->variant[i] = _copied(document->variant[i]);
-#   endif
+    {
+        HWUCON_OPEN(return _table_lacking())
+        result = _givens(document);
+        HWUCON_CLOSE();
+    }
     return result;
 }
 
@@ -575,39 +764,59 @@ HwuconNode*
 Hwucon_symbol_table(void)
 /* RETURN: a new, empty symbol table of plain values, for the setters below;
  *         every node of it stands at 1:1. The caller frees it.            */
-{ HwuconPosition p; p.line = 1; p.column = 1; return _node(HWUCON_OBJECT, p); }
+{
+    HwuconNode* result;
+    HWUCON_OPEN(return _table_lacking())
+    result = _empty_object();
+    HWUCON_CLOSE();
+    return result;
+}
 
-static HwuconNode*
-_table_scalar(HwuconNode* table, const char* key, HwuconValueKind kind)
-/* RETURN: the scalar of 'kind' that 'key' now names in 'table'.            */
+static void
+_symbol(HwuconNode* table, const char* key, const HwuconNode* value)
+/* RETURN: nothing; 'key' names a copy of the scalar 'value' in 'table'.     */
 {
     HwuconPosition p;
     HwuconNode*    node;
+    char*          name;
+    HWUCON_OPEN(_room_closed(0); _room_short_f = 1; return)
+#   ifdef HWUCON_STATIC_BYTES
+    if( table == &_no_table ) longjmp(out_, 1);
+#   endif
     p.line = 1; p.column = 1;
-    node   = _scalar(kind, p);
-    _append_entry(table, _copied(key), p, node);
-    return node;
+    node = _scalar(value->value_kind, p);
+    node->value = value->value;
+#   if HWUCON_STRINGS
+    if( value->value_kind == HWUCON_STR ) node->value.s = _copied(value->value.s);
+#   endif
+    name = _copied(key);
+    _append_entry(table, name, p, node);           /* the last to take memory: it stands, or nothing does */
+    HWUCON_CLOSE();
 }
 
 #if HWUCON_STRINGS
 void Hwucon_symbol_str(HwuconNode* table, const char* key, const char* value)
 /* RETURN: nothing; 'key' names the string 'value'.                         */
-{ _table_scalar(table, key, HWUCON_STR)->value.s = _copied(value); }
+{
+    HwuconNode node;
+    node.value_kind = HWUCON_STR; node.value.s = (char*)value;
+    _symbol(table, key, &node);
+}
 #endif
 
 void Hwucon_symbol_int(HwuconNode* table, const char* key, HwuconInt value)
 /* RETURN: nothing; 'key' names the integer 'value'.                        */
-{ _table_scalar(table, key, HWUCON_INT)->value.i = value; }
+{ HwuconNode node; node.value_kind = HWUCON_INT; node.value.i = value; _symbol(table, key, &node); }
 
 #if HWUCON_FLOATS
 void Hwucon_symbol_float(HwuconNode* table, const char* key, HwuconFloat value)
 /* RETURN: nothing; 'key' names the float 'value'.                          */
-{ _table_scalar(table, key, HWUCON_FLOAT)->value.f = value; }
+{ HwuconNode node; node.value_kind = HWUCON_FLOAT; node.value.f = value; _symbol(table, key, &node); }
 #endif
 
 void Hwucon_symbol_bool(HwuconNode* table, const char* key, int value)
 /* RETURN: nothing; 'key' names the boolean 'value'.                        */
-{ _table_scalar(table, key, HWUCON_BOOL)->value.b = value != 0; }
+{ HwuconNode node; node.value_kind = HWUCON_BOOL; node.value.b = value != 0; _symbol(table, key, &node); }
 
 void
 HwuconNameList_init(HwuconNameList* self)
@@ -630,12 +839,14 @@ _name_list_add(HwuconNameList* self, const char* name)
 /* RETURN: nothing; 'name' stands in the list, once, the list sorted.       */
 {
     size_t i = 0;
+    char*  copy;
     if( ! self ) return;
     while( i < self->n && strcmp(self->name[i], name) < 0 ) ++i;
     if( i < self->n && ! strcmp(self->name[i], name) ) return;
+    copy       = _copied(name);
     self->name = _resized(self->name, (self->n + 1) * sizeof(char*));
     memmove(self->name + i + 1, self->name + i, (self->n - i) * sizeof(char*));
-    self->name[i] = _copied(name);
+    self->name[i] = copy;
     self->n += 1;
 }
 #endif
@@ -795,7 +1006,11 @@ _keep(HwuconCursor* self, size_t size)
     size = (size + 15) & ~(size_t)15;
     if( ! block || block->used + size > block->size ) {
         /* THE BLOCKS GROW WITH THE TEXT: a small one takes little.          */
+#       ifdef HWUCON_STATIC_BYTES
+        size_t n = 128;                                  /* none left half empty */
+#       else
         size_t n = block ? 2 * block->size : 256;
+#       endif
         if( n > 65536 ) n = 65536;
         if( n < size )  n = size;
         block = _zeroed(((sizeof(HwuconBlock) + 15) & ~(size_t)15) + n);
@@ -4858,23 +5073,88 @@ _source_lines(char* text, size_t text_n, size_t* line_n)
     return result;
 }
 
-HwuconNode*
-Hwucon_parse(const char* text, size_t text_n, const char* file, HwuconFaultList* fault, const HwuconReading* reading)
-/* RETURN: the document -- an object holding every entry of the outermost
- *         level, possibly none -- of the 'text_n' bytes at 'text'; every
- *         fault found appended to 'fault', none on a clean parse. 'file'
- *         names the file in the faults. 'reading' says what the text is
- *         read for ('HwuconReading'); NULL: for no variant, no symbol table
- *         handed in, every fault collected.
- *         THE EMPTY DOCUMENT where the reading did not reach the text's
- *         end: the bytes are no text (one fault: 'no UTF-8 stands here'),
- *         the reading cannot be (one fault of the kind HWUCON_READING), or
- *         the room for faults is full. THE CALLER FREES IT, always
- *         ('HwuconNode_free').
- *
- * THE BYTES ARE THOSE OF A TEXT FILE (README H-67): UTF-8, with or without
- * its mark, or UTF-16 of either order behind its mark; a line ends by LF,
- * CR LF or CR.                                                             */
+#ifdef HWUCON_STATIC_BYTES
+#   define HWUCON_TEXT_(X) #X
+#   define HWUCON_TEXT(X)  HWUCON_TEXT_(X)
+
+static void
+_room_fault(HwuconFaultList* self, size_t n, const char* file)
+/* RETURN: nothing; the first 'n' faults stand, those of an earlier text, and
+ *         behind them the one that says that the room is full. IT NEEDS NO
+ *         ROOM: where there is none it takes the place of the last, or
+ *         stands outside.                                                  */
+{
+    static HwuconFault alone;
+    HwuconFault*       at;
+    self->n = n;
+    if( n == self->capacity ) {
+        at = _room_resized(self->fault, (n + 1) * sizeof(HwuconFault));
+        if( at )       { self->fault = at;     self->capacity = n + 1; }
+        else if( n )   { _faults_cut(self, n - 1); }
+        else           { self->fault = &alone; self->capacity = 1; }
+    }
+    at = &self->fault[self->n++];
+    at->kind = HWUCON_READING; at->file = file; at->position.line = 0; at->position.column = 0;
+#   if HWUCON_FAULT_TEXTS
+    at->message = (char*)"out of memory: " HWUCON_TEXT(HWUCON_STATIC_BYTES) " bytes are set aside";
+#   else
+    at->message = HWUCON_NO_TEXT;
+#   endif
+}
+
+static int
+_lacking_f(const HwuconReading* reading)
+/* RETURN: 1, a symbol found no room, or a table that is handed in found none. */
+{
+    size_t i;
+    if( _room_short_f ) return 1;
+    if( reading ) for(i = 0; i < reading->given_n; ++i) if( reading->given[i] == &_no_table ) return 1;
+    return 0;
+}
+
+#if HWUCON_VARIANTS
+static void
+_names_kept(HwuconNameList* self)
+/* RETURN: nothing; the names that an earlier parse left stand.             */
+{
+    size_t i, n = 0;
+    if( ! self ) return;
+    for(i = 0; i < self->n; ++i) if( ! _room_fresh_f(self->name[i]) ) self->name[n++] = self->name[i];
+    self->n = n;
+    if( _room_fresh_f(self->name) ) { self->name = NULL; self->n = 0; }
+}
+#endif
+
+static HwuconNode*
+_room_full(HwuconFaultList* fault, size_t fault_n, const char* file, const HwuconReading* reading)
+/* RETURN: the empty document. WHAT THE PARSE TOOK IS FREE AGAIN, and what is the
+ *         caller's stands as it stood before, but for the one fault more.  */
+{
+    static HwuconNode nothing;
+    HwuconNode*       result = NULL;
+#   if HWUCON_VARIANTS
+    if( reading ) { _names_kept(reading->seen); _names_kept(reading->triggered); }
+#   else
+    (void)reading;
+#   endif
+    if( _room_fresh_f(fault->fault) ) { HwuconFaultList_init(fault); fault_n = 0; }
+    _room_closed(0);
+    _room_short_f = 0;
+    _room_fault(fault, fault_n, file);
+    result = _room_resized(NULL, _node_size(HWUCON_OBJECT));
+    if( ! result ) result = &nothing;              /* given back, it is left where it is */
+    memset(result, 0, _node_size(HWUCON_OBJECT));
+    result->kind = HWUCON_OBJECT;
+#   if HWUCON_POSITIONS
+    result->position.line = 1; result->position.column = 1;
+#   endif
+    return result;
+}
+#endif
+
+static HwuconNode*
+_parse_text(const char* text, size_t text_n, const char* file, HwuconFaultList* fault, const HwuconReading* reading)
+/* RETURN: as 'Hwucon_parse'.                                               */
 {
     static const HwuconReading nothing;
     HwuconDecoded     decoded;
@@ -4896,7 +5176,60 @@ Hwucon_parse(const char* text, size_t text_n, const char* file, HwuconFaultList*
     return document;
 }
 
+HwuconNode*
+Hwucon_parse(const char* text, size_t text_n, const char* file, HwuconFaultList* fault, const HwuconReading* reading)
+/* RETURN: the document -- an object holding every entry of the outermost
+ *         level, possibly none -- of the 'text_n' bytes at 'text'; every
+ *         fault found appended to 'fault', none on a clean parse. 'file'
+ *         names the file in the faults. 'reading' says what the text is
+ *         read for ('HwuconReading'); NULL: for no variant, no symbol table
+ *         handed in, every fault collected.
+ *         THE EMPTY DOCUMENT where the reading did not reach the text's
+ *         end: the bytes are no text (one fault: 'no UTF-8 stands here'),
+ *         the reading cannot be (one fault of the kind HWUCON_READING; that
+ *         HWUCON_STATIC_BYTES are too few is one), or the room for faults is
+ *         full. THE CALLER FREES IT, always
+ *         ('HwuconNode_free').
+ *
+ * THE BYTES ARE THOSE OF A TEXT FILE (README H-67): UTF-8, with or without
+ * its mark, or UTF-16 of either order behind its mark; a line ends by LF,
+ * CR LF or CR.                                                             */
+{
+    HwuconNode*  document;
+#   ifdef HWUCON_STATIC_BYTES
+    const size_t fault_n = fault->n;
+    HWUCON_OPEN(return _room_full(fault, fault_n, file, reading))
+    if( _lacking_f(reading) ) longjmp(out_, 1);
+#   endif
+    document = _parse_text(text, text_n, file, fault, reading);
+    HWUCON_CLOSE();
+    return document;
+}
+
 #ifndef HWUCON_WITHOUT_STREAM
+#   ifdef HWUCON_STATIC_BYTES
+#       define HWUCON_FIRST_READ 128
+#   else
+#       define HWUCON_FIRST_READ 1024
+#   endif
+static HwuconNode*
+_parse_opened(FILE* stream, const char* file, HwuconFaultList* fault, const HwuconReading* reading)
+/* RETURN: as 'Hwucon_parse_stream'.                                        */
+{
+    char*       text = NULL;
+    size_t      n    = 0, size = 0, got;
+    HwuconNode* document;
+    do {
+        size = size ? 2 * size : HWUCON_FIRST_READ;
+        text = _resized(text, size);
+        got  = fread(text + n, 1, size - n, stream);
+        n   += got;
+    } while( n == size );
+    document = _parse_text(text, n, file, fault, reading);
+    _given_back(text);
+    return document;
+}
+
 HwuconNode*
 Hwucon_parse_stream(FILE* stream, const char* file, HwuconFaultList* fault, const HwuconReading* reading)
 /* RETURN: the document of what 'stream' holds from where it stands to its
@@ -4904,17 +5237,14 @@ Hwucon_parse_stream(FILE* stream, const char* file, HwuconFaultList* fault, cons
  *         caller's. Open it for bytes ("rb"): the line ends are the
  *         parser's to read.                                                */
 {
-    char*       text   = NULL;
-    size_t      n      = 0, size = 0, got;
-    HwuconNode* document;
-    do {
-        size = size ? 2 * size : 1024;
-        text = _resized(text, size);
-        got  = fread(text + n, 1, size - n, stream);
-        n   += got;
-    } while( n == size );
-    document = Hwucon_parse(text, n, file, fault, reading);
-    _given_back(text);
+    HwuconNode*  document;
+#   ifdef HWUCON_STATIC_BYTES
+    const size_t fault_n = fault->n;
+    HWUCON_OPEN(return _room_full(fault, fault_n, file, reading))
+    if( _lacking_f(reading) ) longjmp(out_, 1);
+#   endif
+    document = _parse_opened(stream, file, fault, reading);
+    HWUCON_CLOSE();
     return document;
 }
 #endif

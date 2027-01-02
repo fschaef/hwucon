@@ -1,0 +1,21 @@
+name: "pump-7" ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+    8 KB hold it: yes
+variants [ @OS [ WINDOWS, LINUX ], @T [ A, B ] ] ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+a: 1 ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+a: "ü", b: $"{a}{{}}" ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+variants [ @OS [ WINDOWS ] ] ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+a: 1, b: !{ {a} + 100 }, c { d: true } ...
+    read whole, or 'out of memory' and an empty document: always
+    given back: all of it
+rig.conf: READING: out of memory: 262144 bytes are set aside
+<hwut-end>

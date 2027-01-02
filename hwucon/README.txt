@@ -1619,8 +1619,8 @@ H-103 THE C PARSER IS BUILT WITH WHAT A PROJECT NEEDS (ruled 2027-01-02: "make
      tree would look different.
 
      THE MEMORY grows with the text, and comes from 'realloc': it is the 'heap'
-     of the table below, and given back with the tree. Nothing of it is set
-     aside when the program is built. The program may name its own:
+     of the table below, and given back with the tree. Where there shall be no
+     heap: H-105. The program may name its own:
      '-DHWUCON_RESIZE=my_resize' in place of 'realloc' and 'free', and
      'HWUCON_OUT_OF_MEMORY()' for the day it gives none -- 'abort()' if nothing
      else is said; it must not return.
@@ -1650,6 +1650,8 @@ H-104 THE RUST PARSER IS TAILORED ALIKE, by the features of its crate. By
          int8  int16  int32  int64           'hwucon::Int'
          float32  float64                    'hwucon::Float'; neither, no
                                              floats
+         static_memory                       'hwucon::Memory', H-105; the one
+                                             that is not in by default
 
      A FEATURE BRINGS IN, as cargo has it: where two crates of one program ask
      for different ones both are served, and of two widths the greater counts.
@@ -1670,3 +1672,48 @@ H-104 THE RUST PARSER IS TAILORED ALIKE, by the features of its crate. By
          the same, and "float32"                1.7 KB   1.6 KB   44.7 KB
 
      shown by: tailored 'forms', 'numbers', 'same', 'memory' (Rust)
+
+H-105 NO HEAP: THE MEMORY IS SET ASIDE WHEN THE PROGRAM IS BUILT (ordered
+     2027-01-02, for C and Rust). How much is known then, and the linker says
+     whether it fits.
+
+         C       -DHWUCON_STATIC_BYTES=4096
+
+         Rust    features = [ ..., "static_memory"]
+
+                 #[global_allocator]
+                 static MEMORY: hwucon::Memory<4096> = hwucon::Memory::new();
+
+     The functions are the same. Trees and faults stand in those bytes until
+     they are given back; a document that is kept leaves less for the next.
+
+     A TEXT THAT THEY DO NOT HOLD IS A FAULT, no abort and no half document:
+     the document is empty, what the parse took is free again, and behind the
+     faults of earlier texts stands
+
+         rig.conf: READING: out of memory: 4096 bytes are set aside
+
+     A symbol table that finds no room has no fault list to say so: the next
+     parse says it.
+
+     HOW MANY? The configuration of 259 bytes, on 32 bits, and the flash for a
+     Cortex-M4:
+
+         build                                     bytes needed    flash
+         C     whole                               6.0 KB
+         C     all left out, strings, 32-bit       2.8 KB          12.5 KB
+         Rust  whole                               5.0 KB          124 KB
+         Rust  "strings", "int32"                  3.1 KB          32.7 KB
+
+     IN C 'realloc', 'free' and 'abort' are not called. What the C library does
+     for itself is its own affair: newlib's 'strtof' and 'strtod' take a heap,
+     so a build with floats still links one. newlib's 'setjmp' brings 3 KB of
+     C++ along, unless the program says 'void __aeabi_unwind_cpp_pr0(void) {}'.
+     One thread at a time may be in the parser.
+
+     IN RUST THE MEMORY IS THE WHOLE PROGRAM'S, as an allocator is. A full one
+     is a fault for the parser alone: what else allocates finds none, as ever.
+     The parser asks for room before it takes any, and keeps 448 bytes (768 on
+     64 bits) to come to an end: they are in the table. Below 256 bytes that
+     are free the fault itself finds no place. No interrupt may allocate.
+     shown by: room 'sizes', 'random', 'again', 'caller' (C, Rust)

@@ -101,6 +101,10 @@ written by `hwucon.libs rust <dir>`, and named in your `Cargo.toml`:
 
     hwucon = { path = "<dir>/rust", default-features = false, features = ["strings", "int32"] }
 
+Neither needs a heap: the memory can be set aside when the program is built,
+with `-DHWUCON_STATIC_BYTES=4096` in C and with `hwucon::Memory<4096>` as the
+allocator in Rust. A text that is too big for it is then a fault like any other.
+
 ## Colours in an editor
 
 `editors/` holds the syntax of HWUCON for three editors (and for Pygments).

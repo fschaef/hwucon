@@ -1,0 +1,9 @@
+a table without: 0 entries
+a table that has room: 1 entries
+the next parse: 0 entries
+    next: READING: out of memory: 262144 bytes are set aside
+the one behind it: 1 entries
+a stream that is too long: 0 entries
+    long: READING: out of memory: 262144 bytes are set aside
+one that is not: 2 entries
+<hwut-end>

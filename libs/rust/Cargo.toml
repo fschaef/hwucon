@@ -42,3 +42,5 @@ int32       = []
 int64       = []
 float32     = []                 # floats, and their width, 'Float'
 float64     = []
+static_memory = []               # 'Memory<N>', an allocator of fixed size: no heap,
+                                 # and a full one is a fault (README H-105)

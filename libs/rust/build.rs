@@ -29,6 +29,8 @@ fn main() {
         println!("cargo:rustc-check-cfg=cfg(hwucon_without_{})", form);
         if !feature_f(form) { switch(&format!("hwucon_without_{}", form)); }
     }
+    println!("cargo:rustc-check-cfg=cfg(hwucon_static_memory)");
+    if feature_f("static_memory") { switch("hwucon_static_memory"); }
     match ["64", "32", "16", "8"].iter().find(|bits| feature_f(&format!("int{}", bits))) {
         Some(bits) => switch(&format!("hwucon_int_bits=\"{}\"", bits)),
         None       => panic!("hwucon without its default features: name the width of an integer, one of 'int8', 'int16', 'int32', 'int64'"),

@@ -1,0 +1,15 @@
+one fault: 1 entries
+    first:1:4: SYNTAX: a string is written in double quotes: "x"
+behind it a text that is too big: 0 entries
+    first:1:4: SYNTAX: a string is written in double quotes: "x"
+    second: READING: out of memory: 262144 bytes are set aside
+behind it one that is not: 1 entries
+    first:1:4: SYNTAX: a string is written in double quotes: "x"
+    second: READING: out of memory: 262144 bytes are set aside
+    third:1:4: SYNTAX: a string is written in double quotes: "x"
+seen: 1, OS.WINDOWS
+a table that has room: 1 entries
+one that has none for all its keys: 0 entries
+    empty: READING: out of memory: 262144 bytes are set aside
+in use behind it all: 0 bytes
+<hwut-end>

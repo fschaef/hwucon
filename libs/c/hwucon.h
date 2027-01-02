@@ -74,7 +74,14 @@
  * 'realloc' and 'free': 'void* f(void* block, size_t size)', 'block' NULL for
  * new memory, 'size' 0 to give it back. 'HWUCON_OUT_OF_MEMORY()' is what is
  * done where it gives none: 'abort()', if the program says nothing else; it
- * must not return.                                                         */
+ * must not return.
+ *
+ * NO HEAP (README H-105): 'HWUCON_STATIC_BYTES', say 4096, are set aside when
+ * 'hwucon.c' is built, and neither 'realloc', 'free' nor 'abort' is called. The
+ * functions below are the same, the trees and faults stand in those bytes till
+ * they are given back. A TEXT THAT THEY DO NOT HOLD is one fault of the kind
+ * HWUCON_READING, 'out of memory: 4096 bytes are set aside', and an empty
+ * document. One thread at a time, and no interrupt.                        */
 #ifdef HWUCON_WITHOUT_ALL
 #   if ! defined(HWUCON_WITH_VARIANTS) && ! defined(HWUCON_WITHOUT_VARIANTS)
 #       define HWUCON_WITHOUT_VARIANTS

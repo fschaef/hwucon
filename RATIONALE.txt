@@ -1201,3 +1201,30 @@ COST      'Position.line' and '.column' are 'u32' where they were 'i64'. The fla
           where.
 GRAVEYARD A feature per thing left out ('no-variants'): two crates of one program
           would take from each other.
+
+T-58  NO HEAP: THE MEMORY OF THE C AND THE RUST PARSER MAY BE SET ASIDE (2027-01-02)
+PROBLEM   Ruled "a very important option for those two". An allocator of the
+          program's own could serve from an array before, but a full one ended
+          in 'abort()': a configuration one line too long stops the device.
+DECISION  C: 'HWUCON_STATIC_BYTES'; the blocks stand in an array of the parser.
+          Where none is free the function that the program called is left by
+          'longjmp': every allocation stays one line, and nothing is forgotten,
+          for each block taken since the call carries a mark and is free again.
+          The caller's own lists may have grown in the same call: they are looked
+          at before the marks are cleared, and are whole at every moment.
+          RUST: 'Memory<N>' as '#[global_allocator]'. Its collections end the
+          program where there is no memory, and nothing may leap over frames
+          that have something to drop. So the parser ASKS FIRST: 'room(n)'
+          before whatever depends on the text, with STEP kept back for the boxes
+          of fixed size; an answer no, and it reads on into nothing and stops.
+          A TREE IS GIVEN BACK WITHOUT MEMORY in both: what waits is hidden in
+          what is being given back. Before, freeing took some, and failed where
+          it was needed most.
+PROOF     'test-room', C and Rust, the same text: every size from 32 KB down in
+          steps of 8 bytes (Rust: 24), a whole document or the fault. Beside it 1.3
+          million parses of C under the sanitizers, and in Rust a count of what
+          is taken between two questions: 448 bytes at most, 768 are kept.
+COST      Rust: 5 KB of flash, and STEP. C: none, 'malloc' is gone.
+GRAVEYARD A buffer as an argument of 'parse': symbol tables need memory too, and
+          each function would have had a second form.
+          Rust: 'try_reserve' alone -- 'Box', 'Rc' and the maps have none.

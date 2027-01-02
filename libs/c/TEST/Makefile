@@ -48,6 +48,10 @@ tailored-%.o: tailored.c tailored.h own.h $(HWUCON)/hwucon.c $(HEADER) Makefile
 test-tailored.exe: test-tailored.c $(BUILDS:%=tailored-%.o) $(SUPPORT)/hwut_runner.c
 	$(CC) $(CFLAGS) -I$(HWUCON) -I$(SUPPORT) -o $@ test-tailored.c $(BUILDS:%=tailored-%.o) $(LIBRARY) -lm
 
+#  The parser is a part of this page ('#include "hwucon.c"').
+test-room.exe: test-room.c $(HWUCON)/hwucon.c $(HEADER) $(SUPPORT)/hwut_runner.c
+	$(CC) $(CFLAGS) -Wno-clobbered -I$(HWUCON) -I$(SUPPORT) -o $@ test-room.c $(LIBRARY) -lm
+
 $(SUPPORT)/hwut_runner.c:
 	sh $(ROOT)/adm/support.sh c
 

@@ -67,6 +67,11 @@
 //     --cfg 'hwucon_int_bits="32"'      or "16", "8": an integer, 'Int'
 //     --cfg 'hwucon_float_bits="32"'    a float, 'Float'
 //
+// and one that brings in:
+//
+//     --cfg hwucon_static_memory        'Memory<N>', an allocator of fixed size:
+//                                       no heap, a full one a fault (H-105)
+//
 // A FORM THAT IS NOT BUILT IN IS A FAULT of the kind REFUSED where a text
 // holds it, and an integer beyond the bits is a fault, never cut: WHAT IS
 // READ, EVERY READER READS ALIKE -- a 32-bit float as near as it can. The
@@ -79,6 +84,7 @@ extern crate std;
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
+#[allow(unused_imports)]                                // what is built in decides
 use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::{String, ToString};
@@ -102,9 +108,12 @@ const FAULT_TEXTS: bool = cfg!(not(hwucon_without_fault_texts));
 /// What looks up a name above: a place has a scope where one of them is read.
 const RELATIONS:   bool = TEMPLATES || EXPRESSIONS || JOINS;
 
+/// The memory is a 'Memory', and a full one is a fault (README H-105).
+const STATIC_MEMORY: bool = cfg!(hwucon_static_memory);
+
 /// RETURN: String, the words of a fault, as 'format!' makes them; "" where the
 ///         reader is built without them, and then nothing of them is left.
-macro_rules! said { ($($word:tt)*) => { if FAULT_TEXTS { format!($($word)*) } else { String::new() } } }
+macro_rules! said { ($($word:tt)*) => { if FAULT_TEXTS { words(format_args!($($word)*)) } else { String::new() } } }
 
 /// AN INTEGER OF THIS READER (README H-103): 64 bit, signed -- or 32, 16, 8 by
 /// 'hwucon_int_bits'. One beyond is a fault, never cut.
@@ -131,6 +140,306 @@ const INT_MAX: Wide = Int::MAX as Wide;
 pub type Float = f64;
 #[cfg(all(not(hwucon_without_floats), hwucon_float_bits = "32"))]
 pub type Float = f32;
+
+// ------------------------------------------------------------- the memory
+
+/// A MEMORY SET ASIDE WHEN THE PROGRAM IS BUILT (README H-105), 'N' bytes of it.
+/// The program names it as its allocator, and no heap is needed:
+///
+///     #[global_allocator]
+///     static MEMORY: hwucon::Memory<4096> = hwucon::Memory::new();
+///
+/// A text that it does not hold is a fault of the kind READING, and the
+/// document is empty. What else the program allocates stands in it too, and
+/// finds none as with every allocator. IT SERVES NO INTERRUPT.
+#[cfg(hwucon_static_memory)]
+#[repr(C, align(16))]
+pub struct Memory<const N: usize> { room: core::cell::UnsafeCell<[u8; N]> }
+
+#[cfg(hwucon_static_memory)]
+mod memory {
+    //! Blocks without a gap between them, each behind a word that holds its
+    //! length, a multiple of ALIGN, and below that the mark USED.
+    use core::alloc::{GlobalAlloc, Layout};
+    use core::cell::UnsafeCell;
+    use core::ptr::{copy_nonoverlapping, null_mut};
+    use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
+
+    /// What the reader's own integers ask for; what a program stores, asks no more.
+    pub const ALIGN: usize = if core::mem::align_of::<super::Wide>() > 8 { 16 } else { 8 };
+    pub const WORD:  usize = core::mem::size_of::<usize>();
+    const USED:  usize = 1;
+
+    /// Which memory it is that serves the program: its blocks, and their bytes;
+    /// null, none has served yet.
+    static BLOCKS: AtomicPtr<u8> = AtomicPtr::new(null_mut());
+    static LENGTH: AtomicUsize   = AtomicUsize::new(0);
+    /// 'N' of it, as a fault says it.
+    pub static SIZE: AtomicUsize = AtomicUsize::new(0);
+    /// The parse asked for more than there is ('hold'): it ends.
+    static FULL:   AtomicBool    = AtomicBool::new(false);
+    /// A symbol table found no room: the next parse says so.
+    static SHORT:  AtomicBool    = AtomicBool::new(false);
+    static BUSY:   AtomicBool    = AtomicBool::new(false);
+
+    /// RETURN: what 'act' returns, no other thread in the memory meanwhile.
+    fn alone<T>(act: impl FnOnce() -> T) -> T {
+        #[cfg(target_has_atomic = "8")]
+        while BUSY.compare_exchange_weak(false, true, Acquire, Relaxed).is_err() { core::hint::spin_loop(); }
+        let result = act();
+        BUSY.store(false, Release);
+        result
+    }
+
+    /// The blocks from 'begin' to 'end'. Every function: 'at' is a block's word.
+    #[derive(Clone, Copy)]
+    struct Blocks { begin: *mut u8, end: *mut u8 }
+
+    impl Blocks {
+        /// RETURN: usize, the bytes that a block for 'size' takes, its word among them.
+        fn need(size: usize) -> usize { (size + WORD + ALIGN - 1) / ALIGN * ALIGN }
+        unsafe fn word(at: *mut u8) -> usize { (at as *mut usize).read() }
+        unsafe fn set(at: *mut u8, word: usize) { (at as *mut usize).write(word) }
+        unsafe fn used_f(at: *mut u8) -> bool { Self::word(at) & USED != 0 }
+        unsafe fn length(at: *mut u8) -> usize { Self::word(at) & !USED }
+
+        /// RETURN: usize, the length of the free block 'at', the free ones behind
+        ///         it now part of it.
+        unsafe fn joined(self, at: *mut u8) -> usize {
+            let mut n = Self::length(at);
+            while at.add(n) < self.end && !Self::used_f(at.add(n)) { n += Self::length(at.add(n)); }
+            Self::set(at, n);
+            n
+        }
+
+        /// RETURN: Some(block, its length), the first free one of 'need' bytes or
+        ///         more; None, there is none.
+        unsafe fn free(self, need: usize) -> Option<(*mut u8, usize)> {
+            let mut at = self.begin;
+            while at < self.end {
+                if !Self::used_f(at) {
+                    let n = self.joined(at);
+                    if n >= need { return Some((at, n)); }
+                }
+                at = at.add(Self::length(at));
+            }
+            None
+        }
+
+        /// RETURN: *mut u8, what the block 'at' holds: its first 'need' of 'length'
+        ///         bytes are in use, the others a free block.
+        unsafe fn cut(at: *mut u8, length: usize, need: usize) -> *mut u8 {
+            if length > need { Self::set(at.add(need), length - need); }
+            Self::set(at, need | USED);
+            at.add(WORD)
+        }
+
+        unsafe fn take(self, need: usize) -> *mut u8 {
+            match self.free(need) { Some((at, length)) => Self::cut(at, length, need), None => null_mut() }
+        }
+    }
+
+    impl<const N: usize> super::Memory<N> {
+        /// RETURN: Memory, none of it in use.
+        pub const fn new() -> Self { super::Memory { room: UnsafeCell::new([0; N]) } }
+
+        /// RETURN: Blocks, those of this memory; where it is used the first time,
+        ///         one free block is all of it.
+        fn blocks(&self) -> Blocks {
+            //  What stands behind a word is aligned: the first word stands that
+            //  much before.
+            let skip  = ALIGN - WORD;
+            let n     = N.saturating_sub(skip) / ALIGN * ALIGN;
+            let begin = unsafe { (self.room.get() as *mut u8).add(skip) };
+            if n > 0 && unsafe { Blocks::word(begin) } == 0 { unsafe { Blocks::set(begin, n) } }
+            LENGTH.store(n, Relaxed);
+            SIZE.store(N, Relaxed);
+            BLOCKS.store(begin, Relaxed);
+            Blocks { begin, end: unsafe { begin.add(n) } }
+        }
+    }
+
+    impl<const N: usize> Default for super::Memory<N> { fn default() -> Self { Self::new() } }
+
+    //  One thread at a time is in it ('alone').
+    unsafe impl<const N: usize> Sync for super::Memory<N> {}
+
+    unsafe impl<const N: usize> GlobalAlloc for super::Memory<N> {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            if layout.align() > ALIGN || layout.size() > N { return null_mut(); }
+            alone(|| self.blocks().take(Blocks::need(layout.size())))
+        }
+
+        unsafe fn dealloc(&self, block: *mut u8, _: Layout) {
+            alone(|| { let at = block.sub(WORD); Blocks::set(at, Blocks::length(at)); })
+        }
+
+        unsafe fn realloc(&self, block: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+            if size > N { return null_mut(); }
+            alone(|| {
+                let (blocks, at, need) = (self.blocks(), block.sub(WORD), Blocks::need(size));
+                let mut length = Blocks::length(at);
+                if length < need && at.add(length) < blocks.end && !Blocks::used_f(at.add(length)) {
+                    let further = blocks.joined(at.add(length));
+                    if length + further >= need { length += further; }
+                }
+                if length >= need { return Blocks::cut(at, length, need); }
+                let new = blocks.take(need);
+                if !new.is_null() {
+                    copy_nonoverlapping(block, new, layout.size());
+                    Blocks::set(at, length);
+                }
+                new
+            })
+        }
+    }
+
+    /// RETURN: bool, 'size' bytes are there in one piece, and so are as many
+    ///         smaller ones that together take no more; else the memory is FULL.
+    ///         true, where the program has another allocator.
+    pub fn hold(size: usize) -> bool {
+        if BLOCKS.load(Relaxed).is_null() { drop(core::hint::black_box(alloc::boxed::Box::new(0u8))); }
+        alone(|| {
+            let begin = BLOCKS.load(Relaxed);
+            if begin.is_null() { return true; }
+            let blocks = Blocks { begin, end: unsafe { begin.add(LENGTH.load(Relaxed)) } };
+            let held_f = size <= LENGTH.load(Relaxed) && unsafe { blocks.free(Blocks::need(size)) }.is_some();
+            if !held_f { FULL.store(true, Relaxed); }
+            held_f
+        })
+    }
+
+    pub fn full_f() -> bool { FULL.load(Relaxed) }
+    /// RETURN: nothing; what was full is looked at anew.
+    pub fn begin() { FULL.store(false, Relaxed); }
+    /// RETURN: nothing; a symbol table was not made as a whole.
+    pub fn shorten() { FULL.store(false, Relaxed); SHORT.store(true, Relaxed); }
+    /// RETURN: bool, one was not, since this was asked last.
+    pub fn short_f() -> bool { let f = SHORT.load(Relaxed); SHORT.store(false, Relaxed); f }
+}
+
+/// WHO TAKES MEMORY ASKS FIRST: 'room(n)' before what depends on the text -- and
+/// what does not, a few boxes of a fixed size between two such questions, is
+/// within STEP. So a full 'Memory' is noticed while there is enough left to
+/// come to an end; a parse that noticed reads on into nothing and stops.
+/// MEASURED 2027-01-02, at most 448 bytes on 64 bits and 305 on 32; that no size
+/// of the memory ends in the allocator, 'test-room.rs' shows.
+const STEP: usize = if cfg!(target_pointer_width = "64") { 768 } else { 448 };
+
+/// RETURN: bool, 'size' bytes may be taken; always, where the reader is built
+///         without 'static_memory'.
+#[cfg_attr(hwucon_static_memory, inline(never))]
+fn room(size: usize) -> bool {
+    #[cfg(hwucon_static_memory)]
+    { memory::hold(size + STEP) }
+    #[cfg(not(hwucon_static_memory))]
+    { let _ = (size, STEP); true }
+}
+
+/// RETURN: bool, a question for room was answered with no: the text has ended.
+#[inline(always)]
+fn full_f() -> bool {
+    #[cfg(hwucon_static_memory)]
+    { memory::full_f() }
+    #[cfg(not(hwucon_static_memory))]
+    { false }
+}
+
+/// What a block takes beside what it holds, at most.
+const BLOCK: usize = 3 * core::mem::size_of::<usize>();
+
+/// RETURN: usize, what an insertion into a map of 'K' to 'V' takes at most: a
+///         node of eleven on each of three levels.
+const fn mapped<K, V>() -> usize { 3 * (11 * (core::mem::size_of::<K>() + core::mem::size_of::<V>()) + 12 * core::mem::size_of::<usize>() + BLOCK) }
+
+/// RETURN: usize, the bytes that 'list' takes to hold 'n' more; 0, it holds them.
+fn growth<T>(list: &Vec<T>, n: usize) -> usize {
+    if list.len() + n <= list.capacity() { return 0; }
+    (list.capacity() * 2).max(list.len() + n).max(4) * core::mem::size_of::<T>()
+}
+
+/// RETURN: bool, 'list' takes 'n' more.
+fn grown_by<T>(list: &mut Vec<T>, n: usize) -> bool {
+    if !STATIC_MEMORY || list.len() + n <= list.capacity() { return true; }
+    if !room(growth(list, n)) { return false; }
+    list.reserve(n);
+    true
+}
+
+/// RETURN: Some(Vec), the last 'n' of 'list', taken from it; None, there is no room.
+fn last_of<T>(list: &mut Vec<T>, n: usize) -> Option<Vec<T>> {
+    if list.len() < n || !room(n * core::mem::size_of::<T>()) { None } else { Some(list.split_off(list.len() - n)) }
+}
+
+/// RETURN: nothing; 'item' stands at the end of 'list' -- nowhere, where there
+///         is no room.
+fn put<T>(list: &mut Vec<T>, item: T) { if grown_by(list, 1) { list.push(item); } }
+
+/// RETURN: bool, 'n' bytes more go into 'text'.
+fn longer(text: &mut String, n: usize) -> bool {
+    !STATIC_MEMORY || text.len() + n <= text.capacity() || room((text.capacity() * 2).max(text.len() + n).max(8))
+}
+
+/// RETURN: nothing; 'c' stands at the end of 'text', or 'further' does.
+fn add(text: &mut String, c: char) { if longer(text, 4) { text.push(c); } }
+fn add_str(text: &mut String, further: &str) { if longer(text, further.len()) { text.push_str(further); } }
+
+/// RETURN: String, equal to 'text'; "", where there is no room.
+fn copy_of(text: &str) -> String { if room(text.len()) { String::from(text) } else { String::new() } }
+
+/// RETURN: String, the characters 'text'; "", where there is no room.
+fn string(text: &[char]) -> String {
+    let n = text.iter().map(|c| c.len_utf8()).sum();
+    if !room(n) { return String::new(); }
+    let mut result = String::with_capacity(n);
+    result.extend(text);
+    result
+}
+
+/// RETURN: Vec<String>, equal to 'list'; empty, where there is no room.
+fn copies(list: &[String]) -> Vec<String> {
+    if room(list.iter().map(|text| text.len() + BLOCK + core::mem::size_of::<String>()).sum()) { list.to_vec() } else { Vec::new() }
+}
+
+/// RETURN: Vec<String>, the parts of 'text' between its dots; one "", where there
+///         is no room.
+fn parts(text: &str) -> Vec<String> {
+    let n = text.split('.').count();
+    if !room(text.len() + n * (core::mem::size_of::<String>() + 2 * BLOCK)) { return vec![String::new()]; }
+    let mut result = Vec::with_capacity(n);
+    result.extend(text.split('.').map(String::from));
+    result
+}
+
+/// What a fault names many of.
+trait Many {
+    /// RETURN: Vec<String>, the texts; those that there is room for.
+    fn list(self) -> Vec<String>;
+}
+impl<I: Iterator<Item = String>> Many for I {
+    fn list(self) -> Vec<String> {
+        let mut result = Vec::new();
+        for text in self { put(&mut result, text); }
+        result
+    }
+}
+
+/// RETURN: String, the texts of 'list', 'between' between them.
+fn joined(list: &[String], between: &str) -> String {
+    if room(list.iter().map(|text| text.len() + between.len()).sum()) { list.join(between) } else { String::new() }
+}
+
+/// RETURN: String, what 'said!' makes of a fault's words, in one piece.
+fn words(said: fmt::Arguments) -> String {
+    struct Count(usize);
+    impl fmt::Write for Count { fn write_str(&mut self, s: &str) -> fmt::Result { self.0 += s.len(); Ok(()) } }
+    let mut count = Count(0);
+    let _ = fmt::write(&mut count, said);
+    if !room(count.0) { return String::new(); }
+    let mut result = String::with_capacity(count.0);
+    let _ = fmt::write(&mut result, said);
+    result
+}
 
 /// What kind a fault is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -330,24 +639,69 @@ impl ScalarNode {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListNode { pub item_list: Vec<Node>, pub position: NodePosition }
 
-/// A TREE AS DEEP AS MEMORY ALLOWS (2026-12-20) is given back without the
-/// call stack: the nodes below are taken off one by one, where the drop
-/// Rust writes would recurse once per level.
-fn dropped_flat(mut stack: Vec<Node>) {
-    while let Some(node) = stack.pop() {
+/// What holds nodes: a list, or an object without its 'given'.
+enum Nest { List(Vec<Node>), Object(Vec<Entry>) }
+
+impl Nest {
+    /// RETURN: Some(Nest), what 'node' holds, one node at least: 'node' is empty
+    ///         then, but for an object's 'given'; None, it holds none.
+    fn of(node: &mut Node) -> Option<Nest> {
         match node {
-            Node::List(mut list)     => stack.append(&mut list.item_list),
-            Node::Object(mut object) => {
-                stack.extend(object.entry_list.drain(..).map(|e| e.node));
-                stack.extend(object.given.take().map(|own| Node::Object(*own)));
+            Node::List(list)     if !list.item_list.is_empty()    => Some(Nest::List(core::mem::take(&mut list.item_list))),
+            Node::Object(object) if !object.entry_list.is_empty() => Some(Nest::Object(core::mem::take(&mut object.entry_list))),
+            _ => None,
+        }
+    }
+
+    /// RETURN: Some(Node), the last one, taken out; None, there is none left.
+    fn pop(&mut self) -> Option<Node> {
+        match self { Nest::List(list) => list.pop(), Nest::Object(list) => list.pop().map(|entry| entry.node) }
+    }
+
+    /// RETURN: nothing; 'node' stands first, where one was taken out before: no
+    ///         memory is needed.
+    fn hide(&mut self, node: Node) {
+        let position = in_tree(BEGIN);
+        match self {
+            Nest::List(list)   => { list.push(node); let n = list.len(); list.swap(0, n - 1); }
+            Nest::Object(list) => { list.push(Entry { key: String::new(), key_position: position, node }); let n = list.len(); list.swap(0, n - 1); }
+        }
+    }
+
+    /// RETURN: Node, that holds what this one holds.
+    fn node(self) -> Node {
+        let position = in_tree(BEGIN);
+        match self {
+            Nest::List(item_list)    => Node::List(ListNode { item_list, position }),
+            Nest::Object(entry_list) => { let mut object = ObjectNode::empty(position); object.entry_list = entry_list; Node::Object(object) }
+        }
+    }
+}
+
+/// RETURN: nothing; what 'nest' holds is given back, however deep: NO CALL PER
+///         LEVEL (2026-12-20) AND NO MEMORY. What waits is hidden in what is
+///         being given back, in the place of a node that was taken out.
+fn dropped_flat(mut nest: Nest) {
+    while let Some(mut node) = nest.pop() {
+        loop {
+            if let Some(mut inner) = Nest::of(&mut node) {
+                //  An object's 'given' waits where the object stood.
+                if matches!(&node, Node::Object(object) if object.given.is_some()) { nest.hide(node); }
+                node = inner.pop().expect("one at least");
+                if !matches!(&nest, Nest::List(list) if list.is_empty()) && !matches!(&nest, Nest::Object(list) if list.is_empty()) {
+                    inner.hide(nest.node());
+                }
+                nest = inner;
+                continue;
             }
-            Node::Scalar(_)          => {}
+            let given = if let Node::Object(object) = &mut node { object.given.take() } else { None };
+            match given { Some(given) => node = Node::Object(*given), None => break }
         }
     }
 }
 
 impl Drop for ListNode {
-    fn drop(&mut self) { dropped_flat(core::mem::take(&mut self.item_list)); }
+    fn drop(&mut self) { if !self.item_list.is_empty() { dropped_flat(Nest::List(core::mem::take(&mut self.item_list))); } }
 }
 
 /// One key with its value inside an object.
@@ -369,9 +723,10 @@ pub struct ObjectNode {
 
 impl Drop for ObjectNode {
     fn drop(&mut self) {
-        let mut stack: Vec<Node> = self.entry_list.drain(..).map(|e| e.node).collect();
-        stack.extend(self.given.take().map(|own| Node::Object(*own)));
-        dropped_flat(stack);
+        let mut given = self.given.take();
+        if !self.entry_list.is_empty() { dropped_flat(Nest::Object(core::mem::take(&mut self.entry_list))); }
+        //  A 'given' in a 'given', one after the other.
+        while let Some(mut object) = given { given = object.given.take(); }
     }
 }
 
@@ -416,7 +771,44 @@ impl Reading {
     }
 }
 
+impl Value {
+    /// RETURN: usize, the bytes of the text that it holds.
+    fn text_n(&self) -> usize {
+        match self {
+            #[cfg(not(hwucon_without_strings))]
+            Value::Str(text) => text.len(),
+            _ => 0,
+        }
+    }
+}
+
 impl ObjectNode {
+    /// RETURN: usize, the bytes that a copy of it takes, at most.
+    #[cfg(hwucon_static_memory)]
+    fn weight(&self) -> usize {
+        let (mut total, mut waiting) = (0, vec![self]);
+        fn of<'a>(node: &'a Node, total: &mut usize, waiting: &mut Vec<&'a ObjectNode>) {
+            let mut inner: Vec<&Node> = vec![node];
+            while let Some(node) = inner.pop() {
+                match node {
+                    Node::Scalar(scalar) => *total += scalar.value.text_n() + BLOCK,
+                    Node::List(list)     => { *total += list.item_list.len() * core::mem::size_of::<Node>() + BLOCK; for item in &list.item_list { put(&mut inner, item); } }
+                    Node::Object(object) => put(waiting, object),
+                }
+            }
+        }
+        while let Some(object) = waiting.pop() {
+            if full_f() { break; }
+            total += core::mem::size_of::<ObjectNode>() + 2 * BLOCK;
+            for entry in &object.entry_list {
+                total += entry.key.len() + BLOCK + core::mem::size_of::<Entry>();
+                of(&entry.node, &mut total, &mut waiting);
+            }
+            if let Some(own) = &object.given { put(&mut waiting, own); }
+        }
+        total
+    }
+
     /// RETURN: ObjectNode, at 'position', without an entry.
     fn empty(position: NodePosition) -> ObjectNode {
         ObjectNode { position, entry_list: Vec::new(), given: None,
@@ -534,7 +926,7 @@ fn bare_key(text: &[char], i: usize) -> String {
     let mut k = i;
     while k < text.len() && !among(text[k], KEY_STOP) && !foreign_f(text[k]) && !(text[k] == '/' && text.get(k + 1) == Some(&'/')) { k += 1; }
     while k > i && (text[k - 1] == ' ' || text[k - 1] == '\t') { k -= 1; }
-    text[i..k].iter().collect()
+    string(&text[i..k])
 }
 
 /// RETURN: bool, true where 'c' is a blank as Python's regex '\s' says.
@@ -561,8 +953,9 @@ const EMPTY: &[char] = &[];
 impl<'a> Cursor<'a> {
     /// RETURN: Cursor at the first character of 'line_list'.
     fn new(line_list: &'a [&'a str]) -> Cursor<'a> {
-        let chars = line_list.first().map(|l| l.chars().collect()).unwrap_or_default();
-        Cursor { line_list, chars, i_line: 0, i_col: 0, stop: Rc::new(Held::new(false)) }
+        let mut cursor = Cursor { line_list, chars: Vec::new(), i_line: 0, i_col: 0, stop: Rc::new(Held::new(false)) };
+        cursor.read_line();
+        cursor
     }
 
     /// RETURN: Place, where the cursor stands, for 'goto'.
@@ -572,10 +965,21 @@ impl<'a> Cursor<'a> {
     fn goto(&mut self, place: Place) {
         if place.0 != self.i_line {
             self.i_line = place.0;
-            self.chars.clear();
-            if let Some(line) = self.line_list.get(place.0) { self.chars.extend(line.chars()); }
+            self.read_line();
         }
         self.i_col = place.1;
+    }
+
+    /// RETURN: nothing; 'chars' are those of the line 'i_line'.
+    fn read_line(&mut self) {
+        self.chars.clear();
+        let Some(line) = self.line_list.get(self.i_line) else { return };
+        let n = line.chars().count();
+        if n > self.chars.capacity() {
+            if !room(n * core::mem::size_of::<char>()) { return; }
+            self.chars.reserve_exact(n);
+        }
+        self.chars.extend(line.chars());
     }
 
     /// RETURN: Position, file-relative, of the character 'i' of the line.
@@ -585,7 +989,7 @@ impl<'a> Cursor<'a> {
     fn text(&self) -> &[char] { &self.chars }
 
     /// RETURN: bool, no character remains.
-    fn at_end(&self) -> bool { self.i_line >= self.line_list.len() || self.stop.get() }
+    fn at_end(&self) -> bool { self.i_line >= self.line_list.len() || self.stop.get() || full_f() }
 
     /// RETURN: Option<char>, the character 'ahead' places from here on this
     ///         line; Some('\n') at this line's end; None beyond the last line
@@ -671,7 +1075,7 @@ impl<'a> Cursor<'a> {
         let text = self.text();
         let mut end = i.min(text.len());
         while end < text.len() && !ends_token(text[end]) { end += 1; }
-        text[i.min(text.len())..end].iter().collect()
+        string(&text[i.min(text.len())..end])
     }
 }
 
@@ -688,18 +1092,42 @@ fn stripped(c: Option<char>) -> String {
 #[derive(Clone, Debug)]
 enum INode { Scalar(ScalarNode), List(Rc<Vec<INode>>, NodePosition), Object(usize) }
 
+impl INode {
+    /// RETURN: usize, the bytes of the text that it holds.
+    fn text_n(&self) -> usize { string_of(self).map_or(0, |text| text.len()) }
+
+    /// RETURN: INode, a copy; nothing of worth, where there is no room.
+    fn copied(&self) -> INode {
+        let n = self.text_n();
+        if n > 0 && !room(n) { return INode::Object(0); }
+        self.clone()
+    }
+}
+
 struct IObject { position: NodePosition, entry_list: Vec<(String, NodePosition, INode)>, private: Option<usize> }
 
 /// THE ARENA IS GIVEN BACK FLAT (2026-12-20): lists inside lists would be
-/// dropped one call per level.
+/// dropped one call per level. As 'dropped_flat', it needs no memory.
 impl Drop for Parse<'_> {
     fn drop(&mut self) {
-        let mut stack: Vec<INode> = Vec::new();
-        for object in self.arena.iter_mut() { stack.extend(object.entry_list.drain(..).map(|(_, _, node)| node)); }
-        while let Some(node) = stack.pop() {
-            if let INode::List(item_list, _) = node {
-                if let Ok(mut item_list) = Rc::try_unwrap(item_list) { stack.append(&mut item_list); }
-            }
+        for object in self.arena.iter_mut() {
+            while let Some((_, _, node)) = object.entry_list.pop() { list_dropped_flat(node); }
+        }
+    }
+}
+
+fn list_dropped_flat(node: INode) {
+    let INode::List(mut list, position) = node else { return };
+    while let Some(items) = Rc::get_mut(&mut list) {
+        let Some(mut node) = items.pop() else { return };
+        //  A list that stands elsewhere too is not given back here.
+        while let INode::List(inner, _) = &mut node {
+            let Some(further) = Rc::get_mut(inner) else { break };
+            let Some(next) = further.pop() else { break };
+            let INode::List(inner, _) = core::mem::replace(&mut node, next) else { unreachable!() };
+            let outer = core::mem::replace(&mut list, inner);
+            let items = Rc::get_mut(&mut list).expect("held once");
+            if !outer.is_empty() { items.push(INode::List(outer, position)); let n = items.len(); items.swap(0, n - 1); }
         }
     }
 }
@@ -707,6 +1135,15 @@ impl Drop for Parse<'_> {
 /// THE OBJECTS AROUND A PLACE, innermost first: where a name of '$"..."',
 /// '!{ ... }' or '~[ ... ]' is looked up.
 struct Link { seen: Seen, outer: Scope }
+
+/// No call per object around a place.
+impl Drop for Link {
+    fn drop(&mut self) {
+        let mut outer = self.outer.take();
+        while let Some(Ok(mut link)) = outer.map(Rc::try_unwrap) { outer = link.outer.take(); }
+    }
+}
+
 type Scope = Option<Rc<Link>>;
 enum Seen {
     /// An object of the text.
@@ -835,8 +1272,9 @@ struct Parse<'a> {
 impl Parse<'_> {
     /// RETURN: nothing; the fault is recorded.
     fn fault(&mut self, kind: EParseFault, position: Position, message: String) {
-        if self.stop.get() { return; }
-        self.fault_list.push(ParseFault { kind, file: self.file.to_string(), position, message });
+        if self.stop.get() || full_f() { return; }
+        let file = copy_of(self.file);
+        put(&mut self.fault_list, ParseFault { kind, file, position, message });
         self.room_checked();
     }
 
@@ -849,13 +1287,13 @@ impl Parse<'_> {
     /// RETURN: usize, a new, empty object at 'position'.
     fn object(&mut self, position: Position) -> usize { self.object_at(in_tree(position)) }
     fn object_at(&mut self, position: NodePosition) -> usize {
-        self.arena.push(IObject { position, entry_list: Vec::new(), private: None });
-        self.arena.len() - 1
+        put(&mut self.arena, IObject { position, entry_list: Vec::new(), private: None });
+        self.arena.len().max(1) - 1
     }
 
     /// RETURN: Option<INode>, the entry 'name' of object 'o'.
     fn get(&self, o: usize, name: &str) -> Option<INode> {
-        self.arena[o].entry_list.iter().find(|(k, _, _)| k == name).map(|(_, _, n)| n.clone())
+        self.arena[o].entry_list.iter().find(|(k, _, _)| k == name).map(|(_, _, n)| n.copied())
     }
 
     /// RETURN: Option<INode>, the member 'name' of object 'o': an entry of it
@@ -882,11 +1320,15 @@ impl Parse<'_> {
     /// RETURN: usize, as 'child', whether the text holds an '@' or not.
     fn numbered(&mut self, path: usize, member: Member) -> usize {
         let next = self.path_db.len() + NO_PATH + 1;
+        if !room(mapped::<(usize, Member), usize>()) { return NO_PATH; }
         *self.path_db.entry((path, member)).or_insert(next)
     }
 
+    /// RETURN: nothing; the member 'path' is stated generally, an object or none.
+    fn state(&mut self, path: usize, object_f: bool) { if room(mapped::<usize, bool>()) { self.general_kind.insert(path, object_f); } }
+
     /// RETURN: nothing; the variant 'path' is declared.
-    fn declare(&mut self, path: &str) { if !self.declared.iter().any(|v| v == path) { self.declared.push(path.to_string()); } }
+    fn declare(&mut self, path: &str) { if !self.declared.iter().any(|v| v == path) { put(&mut self.declared, copy_of(path)); } }
 
     /// RETURN: usize, a public object -- a symbol table -- put into the arena.
     /// ITS OWN STACK, as 'public_object'.
@@ -895,8 +1337,8 @@ impl Parse<'_> {
         fn visit<'b>(object: &'b ObjectNode, task_list: &mut Vec<Task<'b>>) {
             let mut next = Some(object);
             while let Some(object) = next {
-                task_list.push(Task::Object(object));
-                for entry in object.entry_list.iter().rev() { task_list.push(Task::Visit(&entry.node)); }
+                put(task_list, Task::Object(object));
+                for entry in object.entry_list.iter().rev() { put(task_list, Task::Visit(&entry.node)); }
                 next = object.given.as_deref();
             }
         }
@@ -904,29 +1346,32 @@ impl Parse<'_> {
         visit(table, &mut task_list);
         let mut built: Vec<INode> = Vec::new();
         while let Some(task) = task_list.pop() {
+            if full_f() { return 0; }
             match task {
-                Task::Visit(Node::Scalar(s)) => built.push(INode::Scalar(s.clone())),
+                Task::Visit(Node::Scalar(s)) => if room(s.value.text_n()) { put(&mut built, INode::Scalar(s.clone())) },
                 Task::Visit(Node::List(list)) => {
-                    task_list.push(Task::List(list.item_list.len(), list.position));
-                    for item in list.item_list.iter().rev() { task_list.push(Task::Visit(item)); }
+                    put(&mut task_list, Task::List(list.item_list.len(), list.position));
+                    for item in list.item_list.iter().rev() { put(&mut task_list, Task::Visit(item)); }
                 }
                 Task::Visit(Node::Object(object)) => visit(object, &mut task_list),
                 Task::List(n, position) => {
-                    let item_list = built.split_off(built.len() - n);
-                    built.push(INode::List(Rc::new(item_list), position));
+                    let Some(item_list) = last_of(&mut built, n) else { return 0 };
+                    put(&mut built, INode::List(Rc::new(item_list), position));
                 }
                 Task::Object(object) => {
-                    let node_list = built.split_off(built.len() - object.entry_list.len());
+                    let Some(node_list) = last_of(&mut built, object.entry_list.len()) else { return 0 };
                     let own = if object.given.is_some() { built.pop() } else { None };
                     let o = self.object_at(object.position);
+                    let n = object.entry_list.iter().map(|e| e.key.len() + BLOCK + core::mem::size_of::<(String, NodePosition, INode)>()).sum();
+                    if full_f() || !room(n) { return 0; }
                     self.arena[o].private = match own { Some(INode::Object(own)) => Some(own), _ => None };
                     self.arena[o].entry_list = object.entry_list.iter().zip(node_list)
                                                      .map(|(e, node)| (e.key.clone(), e.key_position, node)).collect();
-                    built.push(INode::Object(o));
+                    put(&mut built, INode::Object(o));
                 }
             }
         }
-        match built.pop() { Some(INode::Object(o)) => o, _ => unreachable!() }
+        match built.pop() { Some(INode::Object(o)) => o, _ => 0 }
     }
 
     /// RETURN: ObjectNode, the public tree of object 'o'.
@@ -942,6 +1387,12 @@ impl Parse<'_> {
             let mut next = Some(o);
             while let Some(o) = next {
                 let object     = &mut p.arena[o];
+                //  The tasks, the keys' list, and where items are shared a copy.
+                let n          = object.entry_list.len();
+                let copy_n     = if !p.shared_f { 0 } else { object.entry_list.iter().map(|(key, _, node)| key.len() + node.text_n() + 2 * BLOCK).sum::<usize>()
+                                                             + n * core::mem::size_of::<(String, NodePosition, INode)>() };
+                if !room(copy_n + n * core::mem::size_of::<(String, NodePosition)>() + 2 * BLOCK + growth(task_list, n + 1)) { return; }
+                task_list.reserve(n + 1);
                 let entry_list = if p.shared_f { object.entry_list.clone() } else { core::mem::take(&mut object.entry_list) };
                 next = object.private;
                 let at = task_list.len();
@@ -956,9 +1407,13 @@ impl Parse<'_> {
         visit(self, o, &mut task_list);
         let mut built: Vec<Node> = Vec::new();
         while let Some(task) = task_list.pop() {
+            if full_f() { break; }
             match task {
-                Task::Visit(INode::Scalar(s)) => built.push(Node::Scalar(s)),
+                Task::Visit(INode::Scalar(s)) => put(&mut built, Node::Scalar(s)),
                 Task::Visit(INode::List(item_list, position)) => {
+                    let copy_n = if Rc::strong_count(&item_list) == 1 { 0 } else { item_list.iter().map(|item| item.text_n() + BLOCK + core::mem::size_of::<INode>()).sum() };
+                    if !room(copy_n + growth(&task_list, item_list.len() + 1)) { break; }
+                    task_list.reserve(item_list.len() + 1);
                     let item_list = Rc::try_unwrap(item_list).unwrap_or_else(|shared| (*shared).clone());
                     let at = task_list.len() + 1;
                     task_list.push(Task::List(item_list.len(), position));
@@ -967,22 +1422,27 @@ impl Parse<'_> {
                 }
                 Task::Visit(INode::Object(o)) => visit(self, o, &mut task_list),
                 Task::List(n, position) => {
-                    let item_list = built.split_off(built.len() - n);
-                    built.push(Node::List(ListNode { item_list, position }));
+                    let Some(item_list) = last_of(&mut built, n) else { break };
+                    put(&mut built, Node::List(ListNode { item_list, position }));
                 }
                 Task::Object(position, key_list, given_f) => {
-                    let node_list = built.split_off(built.len() - key_list.len());
+                    let n = key_list.len();
+                    let Some(node_list) = last_of(&mut built, n) else { break };
+                    if !room(n * core::mem::size_of::<Entry>() + BLOCK) { break; }
                     let given = if !given_f { None } else {
                         match built.pop() { Some(Node::Object(own)) => Some(Box::new(own)), _ => unreachable!() }
                     };
                     let entry_list = key_list.into_iter().zip(node_list).map(|((key, key_position), node)| Entry { key, key_position, node }).collect();
                     let mut object = ObjectNode::empty(position);
                     object.entry_list = entry_list; object.given = given;
-                    built.push(Node::Object(object));
+                    put(&mut built, Node::Object(object));
                 }
             }
         }
-        match built.pop() { Some(Node::Object(object)) => object, _ => unreachable!() }
+        match built.pop() {
+            Some(Node::Object(mut object)) if !full_f() => core::mem::replace(&mut object, ObjectNode::empty(in_tree(BEGIN))),
+            _ => ObjectNode::empty(in_tree(BEGIN)),
+        }
     }
 }
 
@@ -1046,7 +1506,7 @@ impl Source for [u8] {
                 }
             }
             match code.and_then(char::from_u32) {
-                Some(c) => text.push(c),
+                Some(c) => add(&mut text, c),
                 None    => { let (line, column) = place_behind(&text); return Err(("UTF-16", line, column)); }
             }
             i += step;
@@ -1071,7 +1531,10 @@ fn place_behind(text: &str) -> (u32, u32) {
 /// RETURN: Vec<&str>, the lines of 'text', the first its line 1: every line end
 ///         is one -- CR LF, CR, LF (ruled 2026-12-20).
 fn source_lines(text: &str) -> Vec<&str> {
-    let (mut result, mut begin) = (Vec::new(), 0);
+    let bytes = text.as_bytes();
+    let n = 1 + (0..bytes.len()).filter(|&i| bytes[i] == b'\n' || (bytes[i] == b'\r' && bytes.get(i + 1) != Some(&b'\n'))).count();
+    if !room(n * core::mem::size_of::<&str>()) { return Vec::new(); }
+    let (mut result, mut begin) = (Vec::with_capacity(n), 0);
     for (i, c) in text.char_indices() {
         if c == '\n' && i > 0 && text.as_bytes()[i - 1] == b'\r' { begin = i + 1; continue; }
         if c == '\n' || c == '\r' { result.push(&text[begin..i]); begin = i + 1; }
@@ -1084,7 +1547,7 @@ fn source_lines(text: &str) -> Vec<&str> {
 ///         fault that says why nothing was read.
 fn nothing_read(kind: EParseFault, file: &str, position: Position, message: String) -> (ObjectNode, Vec<ParseFault>) {
     (ObjectNode::empty(in_tree(BEGIN)),
-     vec![ParseFault { kind, file: file.to_string(), position, message }])
+     if full_f() { Vec::new() } else { vec![ParseFault { kind, file: file.to_string(), position, message }] })
 }
 
 /// RETURN: (ObjectNode, Vec<ParseFault>), the document: every entry of the
@@ -1098,7 +1561,8 @@ fn nothing_read(kind: EParseFault, file: &str, position: Position, message: Stri
 ///         one namespace, or one that neither the text nor a symbol table
 ///         handed in declares (one fault of the kind READING, at no place);
 ///         or the room for faults is full. A text that declares nothing
-///         reads as it stands, whatever is named.
+///         reads as it stands, whatever is named. So it is where a 'Memory'
+///         does not hold the text (one fault of the kind READING).
 ///
 /// 'source' IS WHAT IS READ (README H-67, H-84): '&str', the text; '&[u8]',
 /// the bytes of a text file. A line ends by LF, CR LF or CR.
@@ -1106,6 +1570,31 @@ pub fn parse<S: Source + ?Sized>(source: &S, file: &str, reading: Option<&mut Re
     let mut nothing = Reading::default();
     let reading     = reading.unwrap_or(&mut nothing);
     reading.begin();
+    #[cfg(hwucon_static_memory)]
+    {
+        memory::begin();
+        let result = if memory::short_f() { None } else { Some(parse_source(source, file, reading)) };
+        if !memory::full_f() { if let Some(result) = result { return result; } } else { drop(result); }
+        //  WHAT THE PARSE TOOK IS FREE AGAIN; the fault stands in its place.
+        memory::begin();
+        reading.begin();
+        out_of_memory(file)
+    }
+    #[cfg(not(hwucon_static_memory))]
+    parse_source(source, file, reading)
+}
+
+/// RETURN: (ObjectNode, Vec<ParseFault>), the empty document, and the fault that
+///         the memory does not hold what was read.
+#[cfg(hwucon_static_memory)]
+fn out_of_memory(file: &str) -> (ObjectNode, Vec<ParseFault>) {
+    nothing_read(EParseFault::Reading, file, Position { line: 0, column: 0 },
+                 if FAULT_TEXTS { format!("out of memory: {} bytes are set aside", memory::SIZE.load(core::sync::atomic::Ordering::Relaxed)) } else { String::new() })
+}
+
+/// RETURN: (ObjectNode, Vec<ParseFault>), as 'parse'; whatever they are, where
+///         'full_f' -- they are thrown away then.
+fn parse_source<S: Source + ?Sized>(source: &S, file: &str, reading: &mut Reading) -> (ObjectNode, Vec<ParseFault>) {
     let text = match source.text() {
         Ok(text)                  => text,
         Err((name, line, column)) => return nothing_read(EParseFault::Syntax, file, Position { line, column },
@@ -1115,7 +1604,7 @@ pub fn parse<S: Source + ?Sized>(source: &S, file: &str, reading: Option<&mut Re
     let owned     = source_lines(text.strip_prefix('\u{feff}').unwrap_or(&text));
     let line_list = &owned[..];
     #[cfg(not(hwucon_without_variants))]
-    if !reading.variant_set.is_empty() { return read_for_variants(line_list, file, reading); }
+    if !reading.variant_set.is_empty() && !full_f() { return read_for_variants(line_list, file, reading); }
     let (document, mut p) = read(line_list, file, reading, None, BTreeMap::new());
     (document, core::mem::take(&mut p.fault_list))
 }
@@ -1127,6 +1616,7 @@ fn read_for_variants(line_list: &[&str], file: &str, reading: &mut Reading) -> (
     let nowhere = Position { line: 0, column: 0 };
     let mut namespace_db: BTreeMap<&str, &str> = BTreeMap::new();
     for name in &reading.variant_set {
+        if !room(mapped::<&str, &str>() + 12 * name.len() + 4 * BLOCK) { return nothing_read(EParseFault::Reading, file, nowhere, String::new()); }
         if section_path(&name.chars().collect::<Vec<char>>()) != *name || !name.contains('.') {
             return nothing_read(EParseFault::Reading, file, nowhere,
                                 said!("'{}' names no variant: a variant is '<NAMESPACE>.<NAME>', without '@'", name));
@@ -1141,15 +1631,18 @@ fn read_for_variants(line_list: &[&str], file: &str, reading: &mut Reading) -> (
     //  apply stand; where none does, it is the answer. The second puts each
     //  section's entry where the general one stands, so that every relation
     //  below it reads the variant's value.
+    if !room(reading.variant_set.iter().map(|name| name.len() + BLOCK + 2 * core::mem::size_of::<String>()).sum::<usize>() + mapped::<String, ()>()) {
+        return nothing_read(EParseFault::Reading, file, nowhere, String::new());
+    }
     let vary = Variation { name_set: reading.variant_set.clone(), apply_f: false, pick_db: BTreeMap::new(), applied: BTreeSet::new() };
     let (document, mut p) = read(line_list, file, reading, Some(vary), BTreeMap::new());
-    if p.stop.get() { return (document, core::mem::take(&mut p.fault_list)); }
+    if p.stop.get() || full_f() { return (document, core::mem::take(&mut p.fault_list)); }
     if !p.declared.is_empty() {
         if let Some(lacking) = reading.variant_set.iter().find(|&name| !p.declared.contains(name)) {
-            let declared = p.declared.iter().filter(|v| v.contains('.')).map(|v| said!("@{}", v)).collect::<Vec<_>>();
+            let declared = p.declared.iter().filter(|v| v.contains('.')).map(|v| said!("@{}", v)).list();
             return nothing_read(EParseFault::Reading, file, nowhere,
                                 said!("'{}' is not declared by the text or a symbol table handed in; declared: {}",
-                                        lacking, declared.join(", ")));
+                                        lacking, joined(&declared, ", ")));
         }
     }
     let mut vary = p.vary.take().expect("read for variants");
@@ -1171,6 +1664,23 @@ fn read_for_variants(line_list: &[&str], file: &str, reading: &mut Reading) -> (
 pub fn parse_stream<R: std::io::Read + ?Sized>(stream: &mut R, file: &str, reading: Option<&mut Reading>)
                                                -> std::io::Result<(ObjectNode, Vec<ParseFault>)> {
     let mut data = Vec::new();
+    #[cfg(hwucon_static_memory)]
+    {
+        memory::begin();
+        loop {
+            if !grown_by(&mut data, 128) { drop(data); memory::begin(); return Ok(out_of_memory(file)); }
+            let n = data.len();
+            data.resize(data.capacity(), 0);
+            let got = match stream.read(&mut data[n..]) {
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => 0,
+                Err(error) => return Err(error),
+                Ok(0)      => { data.truncate(n); break; }
+                Ok(got)    => got,
+            };
+            data.truncate(n + got);
+        }
+    }
+    #[cfg(not(hwucon_static_memory))]
     stream.read_to_end(&mut data)?;
     Ok(parse(&data[..], file, reading))
 }
@@ -1187,16 +1697,18 @@ fn read<'a>(line_list: &[&str], file: &'a str, reading: &mut Reading, vary: Opti
     for table in &reading.given { for path in table.declared() { p.declare(path); } }
     let mut outer: Scope = None;
     for table in reading.given.iter().rev() {
-        if table.entry_list.is_empty() && table.given.is_none() { continue; }    // a declaration of variants alone
+        if full_f() || (table.entry_list.is_empty() && table.given.is_none()) { continue; }    // a declaration of variants alone
         let o = p.taken_in(table);
         outer = inside(Seen::Handed(o), &outer);
     }
     let root       = p.object(cursor.position());
+    if full_f() { return (ObjectNode::empty(in_tree(BEGIN)), p); }
     parse_body(&mut cursor, &mut p, root, None, &outer, 0, (Some(root), 0), None);
     while let Some(task) = p.stack.pop() {
-        if p.stop.get() { break; }
+        if p.stop.get() || full_f() || !room(0) { break; }
         task(&mut cursor, &mut p);
     }
+    if full_f() { p.stack.clear(); return (ObjectNode::empty(in_tree(BEGIN)), p); }
     if p.stop.get() {
         //  THE ROOM FOR FAULTS IS FULL (o-17): what stands is of a text cut short.
         p.stack.clear();
@@ -1205,7 +1717,10 @@ fn read<'a>(line_list: &[&str], file: &'a str, reading: &mut Reading, vary: Opti
         return (ObjectNode::empty(in_tree(BEGIN)), p);
     }
     if VARIANTS { check_adapted(&mut p); }
-    let document = p.public_object(root).declaring(&p.declared);
+    let document = p.public_object(root);
+    let n = p.declared.iter().map(|name| name.len() + BLOCK + core::mem::size_of::<String>()).sum::<usize>();
+    if full_f() || !room(n + (p.seen.len() + p.triggered.len() + 2) / 2 * mapped::<String, ()>()) { return (document, p); }
+    let document = document.declaring(&p.declared);
     reading.take(&mut p);
     (document, p)
 }
@@ -1213,9 +1728,19 @@ fn read<'a>(line_list: &[&str], file: &'a str, reading: &mut Reading, vary: Opti
 /// RETURN: Some(ObjectNode), the SYMBOL TABLE of the text (README H-75): the
 ///         keys of its outermost 'given { }' block and the variants it
 ///         declares, for the 'given' of another reading; None, the text states
-///         no 'given' block and declares no variant.
+///         no 'given' block and declares no variant. Where a 'Memory' has no
+///         room for it, the next parse says so; so it is with 'symbol_table'.
 pub fn givens(document: &ObjectNode) -> Option<ObjectNode> {
     if document.given.is_none() && document.declared().is_empty() { return None; }
+    #[cfg(hwucon_static_memory)]
+    {
+        let own = document.given.as_ref().map_or(0, |own| own.weight());
+        memory::begin();
+        if !room(own + document.declared().iter().map(|name| name.len() + BLOCK + core::mem::size_of::<String>()).sum::<usize>()) {
+            memory::shorten();
+            return Some(ObjectNode::empty(document.position));
+        }
+    }
     Some(match &document.given {
         Some(own) => (**own).clone(),
         None      => ObjectNode::empty(document.position),
@@ -1227,6 +1752,14 @@ pub fn givens(document: &ObjectNode) -> Option<ObjectNode> {
 pub fn symbol_table(value_list: &[(&str, Value)]) -> ObjectNode {
     let mut table = ObjectNode::empty(in_tree(BEGIN));
     let position  = table.position;
+    #[cfg(hwucon_static_memory)]
+    {
+        memory::begin();
+        if !room(value_list.iter().map(|(key, value)| key.len() + value.text_n() + 2 * BLOCK + core::mem::size_of::<Entry>()).sum()) {
+            memory::shorten();
+            return table;
+        }
+    }
     table.entry_list = value_list.iter().map(|(key, value)| Entry {
         key: key.to_string(), key_position: position,
         node: Node::Scalar(ScalarNode { value: value.clone(), position }) }).collect();
@@ -1236,6 +1769,8 @@ pub fn symbol_table(value_list: &[(&str, Value)]) -> ObjectNode {
 /// RETURN: nothing; 'read' runs next, and 'rest' after it, with what it left in
 ///         'p.done'.
 fn after(p: &mut Parse, read: impl FnOnce(&mut Cursor, &mut Parse) + 'static, rest: impl FnOnce(&mut Cursor, &mut Parse) + 'static) {
+    if !room(core::mem::size_of_val(&read) + core::mem::size_of_val(&rest) + 2 * BLOCK + growth(&p.stack, 2)) { return; }
+    p.stack.reserve(2);
     p.stack.push(Box::new(rest));
     p.stack.push(Box::new(read));
 }
@@ -1248,18 +1783,20 @@ fn syntax(p: &mut Parse, position: Position, message: String) { p.fault(EParseFa
 fn namespace_of(name: &str) -> &str { name.rfind('.').map_or(name, |k| &name[..k]) }
 
 /// RETURN: String, the name that begins 'text' -- letters, digits and '_'.
-fn variant_name(text: &[char]) -> String { text.iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').collect() }
+fn variant_name(text: &[char]) -> String {
+    string(&text[..text.iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').count()])
+}
 
 /// RETURN: String, the names parted by dots that begin 'text'; '', none does.
 fn section_path(text: &[char]) -> String {
-    let mut result = variant_name(text);
-    if result.is_empty() { return result; }
-    while text.get(result.len()) == Some(&'.') {
-        let further = variant_name(&text[result.len() + 1..]);
-        if further.is_empty() { break; }
-        result = format!("{}.{}", result, further);
+    let word_n = |i: usize| text[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || **c == '_').count();
+    let mut n  = word_n(0);
+    while n > 0 && text.get(n) == Some(&'.') {
+        let further = word_n(n + 1);
+        if further == 0 { break; }
+        n += 1 + further;
     }
-    result
+    string(&text[..n])
 }
 
 /// RETURN: nothing; what follows an entry on its line is checked -- the
@@ -1339,7 +1876,7 @@ fn parse_section_entry(cursor: &mut Cursor, p: &mut Parse, section: Rc<Section>,
     let cell   = if let Form::Cell(cell) = &form { Some(cell.clone()) } else { None };
     let bare_f = match &cell { Some(cell) => !cell.quoted_f, None => cursor.peek(0) != Some('"') };
     let peeked = match &cell {
-        Some(cell) => Some((cell.key.clone(), cursor.peek(0) == Some('{'))),
+        Some(cell) => Some((copy_of(&cell.key), cursor.peek(0) == Some('{'))),
         None       => peeked_key(cursor, p, matches!(form, Form::Rows(_)), false),
     };
     let plain_f = matches!(form, Form::Plain);
@@ -1349,7 +1886,7 @@ fn parse_section_entry(cursor: &mut Cursor, p: &mut Parse, section: Rc<Section>,
         if p.mute == 0 && p.get(section.body, &key).is_none() && !(bare_f && (key.contains('.') || key == "given")) {
             //  The columns of a table behind the key are passed over.
             if plain_f { if let Some((_, with_head_f)) = peeked_key(cursor, p, false, true) { object_f = with_head_f; } }
-            p.pending.push((section.owner_path, key, object_f, cursor.position()));
+            put(&mut p.pending, (section.owner_path, key, object_f, cursor.position()));
         }
     }
     let n = p.arena[section.body].entry_list.len();
@@ -1360,11 +1897,11 @@ fn parse_section_entry(cursor: &mut Cursor, p: &mut Parse, section: Rc<Section>,
               if !section.record_f || p.arena[body].entry_list.len() <= n { return; }
               let key = match p.arena[body].entry_list.last() {
                   Some((_, _, INode::Object(_))) | None => return,
-                  Some((key, _, _)) => Member::Key(key.clone()),
+                  Some((key, _, _)) => Member::Key(copy_of(key)),
               };
               let member = p.child(section.owner_path, key);
               let vary   = p.vary.as_mut().expect("read for variants");
-              if vary.pick_db.get(&member).map_or(true, |standing| standing.depth < section.depth) {
+              if vary.pick_db.get(&member).map_or(true, |standing| standing.depth < section.depth) && room(mapped::<usize, usize>()) {
                   vary.pick_db.insert(member, Rc::new(Pick { place: begin, body_path: section.body_path, depth: section.depth,
                                                              context: section.context.clone(), cell }));
               }
@@ -1405,9 +1942,11 @@ fn peeked_key(cursor: &mut Cursor, p: &mut Parse, row_f: bool, head_f: bool) -> 
 fn check_adapted(p: &mut Parse) {
     let mut refused: BTreeSet<usize> = BTreeSet::new();       // paths below a key refused: no second fault there
     let mut pending = core::mem::take(&mut p.pending);
+    if !room((pending.len() + 8) * core::mem::size_of::<(usize, String, bool, Position)>()) { return; }
     pending.sort_by_key(|(_, _, _, position)| (position.line, position.column));
     for (path, key, object_f, position) in pending {
-        let member = p.child(path, Member::Key(key.clone()));
+        if !room(mapped::<usize, ()>()) { return; }
+        let member = p.child(path, Member::Key(copy_of(&key)));
         let kind   = p.general_kind.get(&member).copied();
         if refused.contains(&path) { if object_f { refused.insert(member); } continue; }
         if object_f && kind != Some(true) { refused.insert(member); }
@@ -1456,7 +1995,7 @@ fn member_object(p: &mut Parse, o: usize, name: &str, quoted_f: bool, key: &str,
     match p.get(o, name) {
         None => {
             let result = p.object(key_position.clone());
-            p.arena[o].entry_list.push((name.to_string(), in_tree(*key_position), INode::Object(result)));
+            put(&mut p.arena[o].entry_list, (copy_of(name), in_tree(*key_position), INode::Object(result)));
             Some(result)
         }
         Some(INode::Object(standing)) => Some(standing),
@@ -1502,8 +2041,10 @@ fn bound_f(cursor: &mut Cursor, p: &mut Parse, key: &str, key_col: usize) -> boo
         }
         Some(c) if c != '\n' && among(c, KEY_STOP) && !among(c, ",}]#") => {
             let written = if !FAULT_TEXTS { String::new() } else {
-                let rest: String = cursor.text()[key_col..].iter().take_while(|x| !matches!(x, ':' | '{' | '=')).collect();
-                rest.trim_matches(|c| c == ' ' || c == '\t').to_string()
+                let text = &cursor.text()[key_col..];
+                let n    = text.iter().take_while(|x| !matches!(x, ':' | '{' | '=')).count();
+                let from = blank_end(&text[..n], 0);
+                string(&text[from..n - text[from..n].iter().rev().take_while(|c| **c == ' ' || **c == '\t').count()])
             };
             p.fault(EParseFault::Syntax, cursor.position(),
                     said!("'{}' cannot stand in a bare key: a key with it carries quotes: \"{}\"", c, written));
@@ -1535,7 +2076,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
         skip_block(cursor, "}]");
         return;
     }
-    if cursor.peek(0) == Some('@') && cell.is_none() {
+    if VARIANTS && cursor.peek(0) == Some('@') && cell.is_none() {
         match &rows {
             Some(rows) => refused_section(cursor, p, rows),
             None       => parse_section(cursor, p, owner, path, level, scope),
@@ -1547,7 +2088,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     let key_position = cursor.position();
     let quoted_f     = match &cell { Some(cell) => cell.quoted_f, None => cursor.peek(0) == Some('"') };
     let key = match &cell {
-        Some(cell) => cell.key.clone(),
+        Some(cell) => copy_of(&cell.key),
         None       => match parse_key(cursor, p) {
             Some(key) => key,
             None      => { cursor.skip_entry("}"); return; }
@@ -1576,7 +2117,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
         skip_block(cursor, "}]");
         return;
     }
-    if !quoted_f && key == "variants" {
+    if VARIANTS && !quoted_f && key == "variants" {
         let top_f = path == 0 && section.is_none() && p.around.is_none() && p.discard == 0;
         declaration(cursor, p, key_position, top_f);
         return;
@@ -1585,7 +2126,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     let mut head: Option<Rc<Rows>> = None;
     if rows.is_some() {
         if cursor.peek(0) != Some(':') {
-            let written = if quoted_f { said!("\"{}\"", key) } else { key.clone() };
+            let written = if quoted_f { said!("\"{}\"", key) } else { copy_of(&key) };
             syntax(p, cursor.position(), said!("a row of a table is written '{}: [ ... ]'", written));
             skip_block(cursor, "}");
             return;
@@ -1607,8 +2148,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     }
     //  A DOT IN A BARE KEY IS A PATH, as in HOCON (intend/61 o-10): a key in
     //  quotes is one key, dots and all.
-    let name_list: Vec<String> = if quoted_f || !key.contains('.') { vec![key.clone()] }
-                                 else { key.split('.').map(|s| s.to_string()).collect() };
+    let name_list: Vec<String> = if quoted_f || !key.contains('.') { vec![copy_of(&key)] } else { parts(&key) };
     if name_list.iter().any(|part| part.is_empty()) {
         syntax(p, key_position, said!("'{}' is no path: a name is missing beside a dot", key));
         cursor.skip_entry("}");
@@ -1620,7 +2160,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
         //  members of the object of that name: written as the object is.
         syntax(p, key_position, if last == 0 { said!("'given' stands in no variant section") } else {
             said!("a variant section states keys as its object does, not '{}': '{} {{ {}: ... }}'{}",
-                    key, name_list[..last].join(" { "), name_list[last], " }".repeat(last - 1))
+                    key, joined(&name_list[..last], " { "), name_list[last], if room(2 * last) { " }".repeat(last - 1) } else { String::new() })
         });
         cursor.skip_entry("}");
         return;
@@ -1630,12 +2170,12 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     let mut k = 0;
     let member = loop {
         let given_f = !quoted_f && name_list[k] == "given";
-        let step    = if given_f { Member::Given } else { Member::Key(name_list[k].clone()) };
+        let step    = if given_f { Member::Given } else { Member::Key(copy_of(&name_list[k])) };
         let member  = if TABLES && rows.is_some() { p.numbered(path, step) } else { p.child(path, step) };
         if !given_f {
-            if general_f && k < last { p.general_kind.insert(member, true); }
+            if general_f && k < last { p.state(member, true); }
             if apply_f && p.vary.as_ref().map_or(false, |vary| vary.pick_db.contains_key(&member)) {
-                overridden(cursor, p, begin, entry_scope, entry_path, o, path, member, scope, name_list[..=k].to_vec(), form);
+                overridden(cursor, p, begin, entry_scope, entry_path, o, path, member, scope, copies(&name_list[..=k]), form);
                 return;
             }
         }
@@ -1648,7 +2188,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
         path  = member;
         k    += 1;
     };
-    let name    = name_list[last].clone();
+    let name    = copy_of(&name_list[last]);
     let brace_f = cursor.peek(0) == Some('{');
     if name == "given" && !quoted_f {
         //  THE AUTHOR'S OWN KEYS (intend/61 o-7): seen by the templates and
@@ -1666,13 +2206,13 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     }
     if section.is_some() {
         let general = general_value(p, &name, owner, &scope);
-        scope = inside(Seen::General(name.clone(), general), &scope);
+        scope = inside(Seen::General(copy_of(&name), general), &scope);
         p.self_value = None;
     }
     //  AN OBJECT, HOWEVER IT IS WRITTEN: '{ }', a table of named rows, a row.
     let object_f = brace_f || rows.is_some();
     if let Some(rows) = &rows {
-        if p.discard == 0 && !rows.row_set.borrow_mut().insert(member) {
+        if p.discard == 0 && room(mapped::<usize, ()>()) && !rows.row_set.borrow_mut().insert(member) {
             //  ONE MISTAKE, ONE FAULT: a row stated twice is refused whole.
             syntax(p, key_position, said!("duplicate key '{}'; the first stands, this one is refused", key));
             skip_block(cursor, "}");
@@ -1684,14 +2224,14 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
     let stands     = if let Some(INode::Object(standing_o)) = standing { Some(standing_o) } else { None };
     let enter = move |p: &mut Parse, node: INode| {
         if standing_f { syntax(p, key_position, said!("duplicate key '{}'; the first stands, this one is refused", key)); }
-        else          { p.arena[o].entry_list.push((name, in_tree(key_position), node)); }
+        else          { put(&mut p.arena[o].entry_list, (name, in_tree(key_position), node)); }
     };
     if let (Some(section), true) = (&section, object_f) {
         //  AN OBJECT IN A SECTION ADAPTS THE MEMBERS of the general object of
         //  its name (ruled 2026-12-21): read as a section of that object.
         cursor.skip(1);
         let into       = match stands { Some(into) => into, None => p.object(key_position) };
-        let owner_path = p.child(section.owner_path, Member::Key(name_list[last].clone()));
+        let owner_path = p.child(section.owner_path, Member::Key(copy_of(&name_list[last])));
         let inner      = Rc::new(Section { owner_path, body: into, body_path: member, depth: section.depth,
                                            context: section.context.clone(), record_f: section.record_f });
         after(p, move |cursor, p| match rows {
@@ -1701,7 +2241,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
               move |_, p| if stands.is_none() { enter(p, INode::Object(into)) });
         return;
     }
-    if general_f { p.general_kind.insert(member, object_f || stands.is_some()); }
+    if general_f { p.state(member, object_f || stands.is_some()); }
     if let (Some(into), true) = (stands, object_f) {
         //  FURTHER MEMBERS OF AN OBJECT THAT STANDS: described, not merged.
         cursor.skip(1);
@@ -1725,7 +2265,7 @@ fn parse_entry(cursor: &mut Cursor, p: &mut Parse, mut o: usize, mut scope: Scop
               else { parse_value(cursor, p, cell_f, scope, member); }
           },
           move |_, p| if let Some(node) = p.done.take() {      // None: the value parser has recovered already
-              if general_f { p.general_kind.insert(member, matches!(node, INode::Object(_))); }
+              if general_f { p.state(member, matches!(node, INode::Object(_))); }
               enter(p, node);
           });
 }
@@ -1756,7 +2296,7 @@ fn parse_head(cursor: &mut Cursor, p: &mut Parse, key: &str) -> Option<Rows> {
         let quoted_f = cursor.peek(0) == Some('"');
         let name = match parse_key(cursor, p) {
             Some(name) => name,
-            None       => { cell_list.push(None); cursor.skip_entry("]"); continue; }
+            None       => { put(&mut cell_list, None); cursor.skip_entry("]"); continue; }
         };
         let stray = rest_of_line_free(cursor, Some(']'));
         if step_foreign(cursor, p) {
@@ -1766,10 +2306,10 @@ fn parse_head(cursor: &mut Cursor, p: &mut Parse, key: &str) -> Option<Rows> {
             cursor.i_col = blank_end(cursor.text(), cursor.i_col);
             cursor.skip_unquoted();
         }
-        let name_path: Vec<String> = if quoted_f { vec![name.clone()] } else { name.split('.').map(|s| s.to_string()).collect() };
+        let name_path: Vec<String> = if quoted_f { vec![copy_of(&name)] } else { parts(&name) };
         match column_refused(&name, &name_path, quoted_f, &mut column_list) {
-            Some(message) => { syntax(p, position, message); cell_list.push(None); }
-            None          => cell_list.push(Some(Rc::new(Cell { key: name, quoted_f }))),
+            Some(message) => { syntax(p, position, message); put(&mut cell_list, None); }
+            None          => put(&mut cell_list, Some(Rc::new(Cell { key: name, quoted_f }))),
         }
     }
     cursor.i_col = blank_end(cursor.text(), cursor.i_col);
@@ -1787,7 +2327,7 @@ fn parse_head(cursor: &mut Cursor, p: &mut Parse, key: &str) -> Option<Rows> {
     if cell_list.is_empty() { syntax(p, cursor.position(), said!("a table has a column")); }
     let mut found = core::mem::replace(&mut p.fault_list, said);
     let fault_f   = !found.is_empty();
-    p.fault_list.append(&mut found);
+    if grown_by(&mut p.fault_list, found.len()) { p.fault_list.append(&mut found); }
     p.quiet -= 1;
     p.room_checked();
     Some(Rows { cell_list, fault_f, list_f: opener == Some('['), row_set: RefCell::new(BTreeSet::new()) })
@@ -1807,7 +2347,7 @@ fn column_refused(name: &str, name_path: &[String], quoted_f: bool, column_list:
     let other = column_list.iter().find(|(_, path)| path.starts_with(name_path))
                 .or_else(|| column_list.iter().filter(|(_, path)| name_path.starts_with(path)).min_by_key(|(_, path)| path.len()));
     if let Some((other, _)) = other { return Some(said!("column '{}' and column '{}' state the same member", name, other)); }
-    column_list.push((name.to_string(), name_path.to_vec()));
+    put(column_list, (copy_of(name), copies(name_path)));
     None
 }
 
@@ -1842,7 +2382,7 @@ fn row_list_goes_on(cursor: &mut Cursor, p: &mut Parse, rows: Rc<Rows>, position
         let (rows_in, scope_in) = (rows.clone(), scope.clone());
         after(p, move |cursor, p| parse_row(cursor, p, rows_in, o, &scope_in, row_path, (Some(o), row_path), None),
               move |cursor, p| {
-                  if let Some(row) = p.done.take() { row_list.push(row); }
+                  if let Some(row) = p.done.take() { put(&mut row_list, row); }
                   if !cursor.at_end() && !(cursor.i_col == 0 && cursor.i_line > line) {
                       if let Some(found) = rest_of_line_free(cursor, Some(']')) {
                           if found != '}' && !foreign_f(found) {
@@ -1953,8 +2493,8 @@ fn row_goes_on(cursor: &mut Cursor, p: &mut Parse, rows: Rc<Rows>, o: usize, beg
         return;
     }
     if state.n < cell_n && !state.fault_f {
-        let lacking: Vec<String> = rows.cell_list[state.n..].iter().flatten().map(|cell| said!("'{}'", cell.key)).collect();
-        syntax(p, begin, said!("the row lacks {}; a cell that holds nothing is written 'null'", lacking.join(", ")));
+        let lacking: Vec<String> = rows.cell_list[state.n..].iter().flatten().map(|cell| said!("'{}'", cell.key)).list();
+        syntax(p, begin, said!("the row lacks {}; a cell that holds nothing is written 'null'", joined(&lacking, ", ")));
     }
     p.done = Some(INode::Object(o));
 }
@@ -1985,8 +2525,8 @@ fn row_begins(cursor: &mut Cursor, p: &mut Parse, bare_f: bool) -> bool {
 ///         stepped over (README H-86).
 fn refused_section(cursor: &mut Cursor, p: &mut Parse, rows: &Rows) {
     let text  = cursor.text();
-    let named: String = core::iter::once('@').chain(text[cursor.i_col + 1..].iter().copied()
-                        .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_' || *c == '.')).collect();
+    let n     = text[cursor.i_col + 1..].iter().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || **c == '_' || **c == '.').count();
+    let named = string(&text[cursor.i_col..cursor.i_col + 1 + n]);
     if !VARIANTS { absent(p, cursor.position(), ABSENT_SECTION); }
     else { syntax(p, cursor.position(), if rows.list_f {
         said!("a table holds rows only; a variant adapts the list of rows from outside, as a whole: '{} {{ <table> [ ... ]: [ ... ] }}'", named)
@@ -2032,7 +2572,7 @@ fn skip_block(cursor: &mut Cursor, closer_set: &str) {
 ///         ABOVE the section (H-23) -- or, where the entry is read in the
 ///         general key's place, the value standing there; None, none.
 fn general_value(p: &Parse, name: &str, owner: Owner, scope: &Scope) -> Option<INode> {
-    if let Some((key, held)) = &p.self_value { if key == name { return held.clone(); } }
+    if let Some((key, held)) = &p.self_value { if key == name { return held.as_ref().map(INode::copied); } }
     let mut stated = owner.0;
     if stated.is_none() {
         //  An object in a section: its general object is the value the
@@ -2067,7 +2607,7 @@ fn overridden(cursor: &mut Cursor, p: &mut Parse, begin: Place, entry_scope: Sco
           move |cursor, p| {
         p.discard -= 1;
         let vary = p.vary.as_mut().expect("read for variants");
-        if !vary.applied.insert(member) { return; }
+        if !room(mapped::<usize, ()>()) || !vary.applied.insert(member) { return; }
         let pick = vary.pick_db[&member].clone();
         //  THE GENERAL VALUE: the statement just read into nothing holds it,
         //  perhaps down a path.
@@ -2079,7 +2619,7 @@ fn overridden(cursor: &mut Cursor, p: &mut Parse, begin: Place, entry_scope: Sco
         let around = core::mem::replace(&mut p.around, pick.context.clone());
         let loud   = core::mem::take(&mut p.fault_list); p.quiet += 1;
         cursor.goto(pick.place);
-        p.self_value = name_list.last().map(|name| (name.clone(), held));
+        p.self_value = name_list.last().map(|name| (copy_of(name), held));
         p.mute      += 1;
         let section = Rc::new(Section { owner_path: path, body: general, body_path: pick.body_path, depth: pick.depth,
                                         context: pick.context.clone(), record_f: false });
@@ -2114,18 +2654,17 @@ fn section_fault(p: &Parse, word: &str, level: &Level) -> Option<String> {
     if word.is_empty() { return Some(said!("'@' alone names no variant: a section is '@<NAMESPACE>.<VARIANT> {{ ... }}'")); }
     let namespace = namespace_of(word);
     if namespace == word {
-        let suffix = format!(".{}", word);
-        let full: Vec<String> = p.declared.iter().filter(|v| v.ends_with(&suffix)).map(|v| said!("'@{}'", v)).collect();
+        let full: Vec<String> = p.declared.iter().filter(|v| v.strip_suffix(word).is_some_and(|rest| rest.ends_with('.'))).map(|v| said!("'@{}'", v)).list();
         return Some(said!("'@{}' names no variant: a section names a variant with its namespace, {}", word,
-                            if full.is_empty() { said!("'@<NAMESPACE>.{}'", word) } else { full.join(" or ") }));
+                            if full.is_empty() { said!("'@<NAMESPACE>.{}'", word) } else { joined(&full, " or ") }));
     }
     if !p.declared.iter().any(|v| v == word) {
         let member: Vec<String> = p.declared.iter().filter(|v| v.contains('.') && namespace_of(v) == namespace)
-                                                   .map(|v| said!("@{}", v)).collect();
+                                                   .map(|v| said!("@{}", v)).list();
         return Some(if member.is_empty() {
             said!("'@{}' is not declared: 'variants [ ... ]' above declares no namespace '{}'", word, namespace)
         } else {
-            said!("'@{}' is not declared; '{}' has {}", word, namespace, member.join(", "))
+            said!("'@{}' is not declared; '{}' has {}", word, namespace, joined(&member, ", "))
         });
     }
     if let Some(first) = level.first.as_ref().filter(|first| namespace_of(first) != namespace) {
@@ -2135,7 +2674,7 @@ fn section_fault(p: &Parse, word: &str, level: &Level) -> Option<String> {
     let mut at = &p.around;
     while let Some(around) = at {
         if around.word.split('.').next() == word.split('.').next() {
-            if word.starts_with(&format!("{}.", around.word)) { return None; }
+            if word.strip_prefix(around.word.as_str()).is_some_and(|rest| rest.starts_with('.')) { return None; }
             return Some(said!("'@{}' inside '@{}' can never apply", word, around.word));
         }
         at = &around.outer;
@@ -2185,8 +2724,9 @@ fn parse_section(cursor: &mut Cursor, p: &mut Parse, owner: Owner, path: usize, 
         } else { None };
         if let Some(message) = wrong { syntax(p, base_position, message); base = None; }
     }
-    let body_path = p.child(path, Member::Section(word.clone()));
-    if ok_f {
+    let body_path = p.child(path, Member::Section(copy_of(&word)));
+    let word_n = word.len() + BLOCK;
+    if ok_f && room(mapped::<String, (Place, usize, Option<String>)>() + 2 * mapped::<String, ()>() + 4 * word_n + base.as_ref().map_or(0, |b| 2 * b.len() + 2 * BLOCK)) {
         let mut level = level.borrow_mut();
         if level.first.is_none() { level.first = Some(word.clone()); }
         level.section_db.insert(word.clone(), (place, body_path, base.clone()));
@@ -2195,7 +2735,7 @@ fn parse_section(cursor: &mut Cursor, p: &mut Parse, owner: Owner, path: usize, 
     let applies = ok_f && p.discard == 0 && p.vary.as_ref().map_or(false, |vary| vary.name_set.contains(&word))
                   && p.around.as_ref().map_or(true, |around| around.applies);
     let record_f = applies && !p.vary.as_ref().map_or(false, |vary| vary.apply_f);
-    if applies { p.triggered.insert(word.clone()); }
+    if applies && !full_f() { p.triggered.insert(word.clone()); }
     let outer = p.around.clone();
     let depth = outer.as_ref().map_or(0, |around| around.depth) + 1;
     p.around  = Some(Rc::new(AroundLink { word, applies, depth, outer: outer.clone() }));
@@ -2219,6 +2759,7 @@ fn parse_section(cursor: &mut Cursor, p: &mut Parse, owner: Owner, path: usize, 
 fn related(cursor: &mut Cursor, p: &mut Parse, base: Option<String>, k: usize, level: LevelRef, scope: Scope, owner: Owner,
            position: Position) {
     let base = match base { Some(base) => base, None => return };
+    if !room(2 * base.len() + 64 * core::mem::size_of::<usize>()) { return; }
     let (place, body_path, further) = level.as_ref().expect("a section has one").borrow().section_db[&base].clone();
     let loud    = core::mem::take(&mut p.fault_list); p.quiet += 1;
     let (into, body) = (p.object(position), p.object(position));
@@ -2280,7 +2821,7 @@ fn declaration(cursor: &mut Cursor, p: &mut Parse, key_position: Position, top_f
         if c == Some('[') {
             cursor.skip(1);
             if last.is_none() { syntax(p, position, said!("'[' follows a name: '<NAME> [ ... ]'")); }
-            open.push(last.take().unwrap_or(Named::Refused));
+            put(&mut open, last.take().unwrap_or(Named::Refused));
             bare = None;
             continue;
         }
@@ -2295,6 +2836,7 @@ fn declaration(cursor: &mut Cursor, p: &mut Parse, key_position: Position, top_f
         }
         cursor.skip(word.len());
         last = Some(Named::Refused);
+        if let Some(Named::Path(prefix)) = open.last() { if !room(4 * (prefix.len() + word.len() + BLOCK) + mapped::<String, ()>()) { return; } }
         match open.last().cloned() {
             Some(Named::Path(prefix)) => {
                 if word.chars().any(|c| c.is_ascii_lowercase()) {
@@ -2304,7 +2846,7 @@ fn declaration(cursor: &mut Cursor, p: &mut Parse, key_position: Position, top_f
                 } else if !prefix.is_empty() && at_f {
                     syntax(p, position, said!("'@{}': a member is written without '@'", word));
                 } else {
-                    let path = if prefix.is_empty() { word.clone() } else { format!("{}.{}", prefix, word) };
+                    let path = if prefix.is_empty() { word.clone() } else { [&prefix[..], &word].join(".") };
                     //  A NAME A TABLE HANDED IN DECLARES TOO is the same name: the
                     //  declarations meet, they do not collide.
                     if keep_f && !p.own_declared.insert(path.clone()) { syntax(p, position, said!("'@{}' is declared twice", path)); }
@@ -2391,8 +2933,8 @@ fn value_begin(cursor: &mut Cursor, p: &mut Parse, in_list_f: bool) -> ValueStep
             skip_block(cursor, "}]");
             None
         }
-        Some('!') if cursor.peek(1) == Some('{') => parse_derived(cursor, position, p),
-        Some('!') if cursor.peek(1) == Some('"') => {
+        Some('!') if EXPRESSIONS && cursor.peek(1) == Some('{') => parse_derived(cursor, position, p),
+        Some('!') if EXPRESSIONS && cursor.peek(1) == Some('"') => {
             //  '!"..."', the expression's former spelling: refused, naming the
             //  one it has now (ruled 2026-12-21).
             let text  = cursor.text();
@@ -2483,7 +3025,7 @@ fn parse_list(cursor: &mut Cursor, p: &mut Parse, position: Position, mut item_l
     let scope_in = scope.clone();
     after(p, move |cursor, p| parse_value(cursor, p, true, scope_in, member), move |cursor, p| {
         match p.done.take() {
-            Some(item) => { item_list.push(item); item_end_f(cursor, p); }
+            Some(item) => { put(&mut item_list, item); item_end_f(cursor, p); }
             //  NO VALUE READ AND NOTHING CONSUMED: step over the character.
             None if cursor.place() == before => cursor.skip(1),
             None => {}
@@ -2513,7 +3055,7 @@ fn parse_joined(cursor: &mut Cursor, p: &mut Parse, position: Position, mut item
         match name {
             None => faulty_f = true,
             Some(name) => match lookup(&name, p) {
-                Some(INode::List(further, _)) => { p.shared_f = true; item_list.extend(further.iter().cloned()); }
+                Some(INode::List(further, _)) => { p.shared_f = true; if room(growth(&item_list, further.len()) + further.iter().map(|item| item.text_n() + BLOCK).sum::<usize>()) { item_list.extend(further.iter().cloned()); } }
                 None => { let m = not_found(&name, p); syntax(p, at, m); faulty_f = true; }
                 Some(node) => {
                     syntax(p, at, said!("'{{{}}}' holds {}; a list relation joins lists only", name.shown, kind_text(&node)));
@@ -2528,7 +3070,7 @@ fn parse_joined(cursor: &mut Cursor, p: &mut Parse, position: Position, mut item
     let scope_in = scope.clone();
     after(p, move |cursor, p| parse_value(cursor, p, true, scope_in, member), move |cursor, p| {
         match p.done.take() {
-            Some(item) => { item_list.push(item); if !item_end_f(cursor, p) { faulty_f = true; } }
+            Some(item) => { put(&mut item_list, item); if !item_end_f(cursor, p) { faulty_f = true; } }
             None       => { faulty_f = true; if cursor.place() == before { cursor.skip(1); } }
         }
         parse_joined(cursor, p, position, item_list, scope, path, faulty_f);
@@ -2542,16 +3084,17 @@ fn parse_joined(cursor: &mut Cursor, p: &mut Parse, position: Position, mut item
 fn parse_triple_quoted(cursor: &mut Cursor, p: &mut Parse) -> Option<String> {
     let begin = cursor.position();
     cursor.skip(3);
-    let mut piece_list: Vec<String> = Vec::new();
+    let mut whole = String::new();
     while !cursor.at_end() {
         let text = cursor.text();
         let from = cursor.i_col.min(text.len());
         if let Some(end) = triple_index(text, from) {
-            piece_list.push(text[from..end].iter().collect());
+            for c in &text[from..end] { add(&mut whole, *c); }
             cursor.i_col = end + 3;
-            return Some(cleandoc(&piece_list.join("\n")));
+            return Some(cleandoc(&whole));
         }
-        piece_list.push(text[from..].iter().collect());
+        for c in &text[from..] { add(&mut whole, *c); }
+        add(&mut whole, '\n');
         cursor.skip_line();
     }
     p.fault(EParseFault::Syntax, begin,
@@ -2587,10 +3130,10 @@ fn quoted(cursor: &Cursor, p: &mut Parse, begin: Position, reference_f: bool) ->
             '"' => return (if faulty_f { None } else { Some(piece) }, i + 1),
             '\\' => {
                 match text.get(i + 1) {
-                    Some('n')  => piece.push('\n'),
-                    Some('t')  => piece.push('\t'),
-                    Some('"')  => piece.push('"'),
-                    Some('\\') => piece.push('\\'),
+                    Some('n')  => add(&mut piece, '\n'),
+                    Some('t')  => add(&mut piece, '\t'),
+                    Some('"')  => add(&mut piece, '"'),
+                    Some('\\') => add(&mut piece, '\\'),
                     Some(c)    => {
                         //  NO ESCAPE: '\q', '\u00e9', 'C:\data' (intend/61 #1).
                         p.fault(EParseFault::Syntax, cursor.at(i), said!("'\\{}' is no escape; a backslash is written '\\\\'", c));
@@ -2606,11 +3149,11 @@ fn quoted(cursor: &Cursor, p: &mut Parse, begin: Position, reference_f: bool) ->
                         p.fault(EParseFault::Syntax, cursor.at(i), said!("'{{' opens no name: '}}' missing; a brace is written '{{{{'"));
                         return (None, text.len());
                     }
-                    Some(end) => { piece.extend(&text[i..=end]); i = end + 1; }
+                    Some(end) => { for c in &text[i..=end] { add(&mut piece, *c); } i = end + 1; }
                 }
             }
-            '{' if reference_f => { piece.push_str("{{"); i += 2; }
-            c => { piece.push(c); i += 1; }
+            '{' if reference_f => { add_str(&mut piece, "{{"); i += 2; }
+            c => { add(&mut piece, c); i += 1; }
         }
     }
 }
@@ -2627,11 +3170,12 @@ fn parse_bare(cursor: &mut Cursor, position: Position, p: &mut Parse, _in_list_f
         let after = cursor.token_at(start);
         //  The two must make ONE number: '- -1.5e3' does not (python hwucon).
         if !after.is_empty() && number(&after).is_some() {
-            if let Some(value) = number(&format!("{}{}", raw, after)) {
+            let both = if room(raw.len() + after.len()) { [&raw[..], &after].concat() } else { String::new() };
+            if let Some(value) = number(&both) {
                 cursor.i_col = start + after.chars().count();
                 return match value {
                     Ok(value)    => Some(INode::Scalar(ScalarNode { value, position: in_tree(position) })),
-                    Err(why)     => { let (kind, message) = why.fault(&format!("{}{}", raw, after)); p.fault(kind, position, message); None }
+                    Err(why)     => { let (kind, message) = why.fault(&both); p.fault(kind, position, message); None }
                 };
             }
         }
@@ -2665,7 +3209,7 @@ fn parse_bare(cursor: &mut Cursor, position: Position, p: &mut Parse, _in_list_f
             cursor.skip_unquoted();
             if let Some(k) = foreign_index(cursor.text(), begin, cursor.i_col) { say_foreign(cursor, p, k); return None; }
             p.fault(EParseFault::Syntax, position, said!("a string is written in double quotes: \"{}\"",
-                    cursor.text()[begin..cursor.i_col].iter().collect::<String>().trim_end_matches(|c| c == ' ' || c == '\t')));
+                    string(&cursor.text()[begin..cursor.i_col]).trim_end_matches(|c| c == ' ' || c == '\t')));
             None
         }
     }
@@ -2747,7 +3291,10 @@ const PATTERN_END: Wide = if Int::BITS < 64 { 0 } else { (INT_MAX + 1) * 2 };
 ///         reader is built without them.
 #[cfg(not(hwucon_without_floats))]
 fn float(raw: &str) -> Result<Value, ENoValue> {
-    let value = raw.chars().filter(|c| *c != '_').collect::<String>().parse::<Float>().unwrap_or(Float::NAN);
+    if !room(raw.len()) { return Ok(Value::Null); }
+    let mut plain = String::with_capacity(raw.len());
+    plain.extend(raw.chars().filter(|c| *c != '_'));
+    let value = plain.parse::<Float>().unwrap_or(Float::NAN);
     if value.is_infinite() { Err(ENoValue::Float) } else { Ok(Value::Float(value)) }
 }
 #[cfg(hwucon_without_floats)]
@@ -2836,7 +3383,7 @@ struct Name { shown: String, path: Vec<String> }
 
 impl Name {
     /// RETURN: String, the key the name stands for, as a fault says it.
-    fn key(&self) -> String { self.path.join(".") }
+    fn key(&self) -> String { joined(&self.path, ".") }
 }
 
 /// RETURN: Some(INode), the value of the key the name stands for, stated
@@ -2849,7 +3396,7 @@ fn lookup(name: &Name, p: &Parse) -> Option<INode> {
         let o = match &link.seen {
             Seen::Object(o) | Seen::Handed(o) => *o,
             //  In a section's entry '{key}' of its own key: the GENERAL value.
-            Seen::General(key, general) => if name.path.len() == 1 && name.path[0] == *key { return general.clone(); } else { continue },
+            Seen::General(key, general) => if name.path.len() == 1 && name.path[0] == *key { return general.as_ref().map(INode::copied); } else { continue },
         };
         let mut node = match p.member(o, &name.path[0]) { Some(node) => node, None => continue };
         for further in &name.path[1..] {
@@ -2913,10 +3460,10 @@ fn unescaped(text: &[char]) -> Option<String> {
         match text[k] {
             '"'  => return None,
             '\\' => {
-                out.push(match text.get(k + 1) { Some('n') => '\n', Some('t') => '\t', Some('"') => '"', Some('\\') => '\\', _ => return None });
+                add(&mut out, match text.get(k + 1) { Some('n') => '\n', Some('t') => '\t', Some('"') => '"', Some('\\') => '\\', _ => return None });
                 k += 2;
             }
-            c => { out.push(c); k += 1; }
+            c => { add(&mut out, c); k += 1; }
         }
     }
     Some(out)
@@ -2939,7 +3486,7 @@ fn name_at(text: &[char], i: usize, place_of: &dyn Fn(usize) -> Position, p: &mu
         return (None, end + 1);
     }
     let shown_chars = &text[i + 1..end];
-    let shown: String = shown_chars.iter().collect();
+    let shown: String = string(shown_chars);
     let mut path = None;
     if shown_chars.len() >= 2 && shown_chars[0] == '"' && shown_chars[shown_chars.len() - 1] == '"' {
         if let Some(key) = unescaped(&shown_chars[1..shown_chars.len() - 1]) {
@@ -2947,7 +3494,7 @@ fn name_at(text: &[char], i: usize, place_of: &dyn Fn(usize) -> Position, p: &mu
         }
     } else if !shown.is_empty() && shown_chars[0] != ' ' && shown_chars[0] != '\t' && bare_key(shown_chars, 0) == shown
               && !all_in(&shown, OPERATOR_SET) && shown.split('.').all(|part| !part.is_empty()) {
-        path = Some(shown.split('.').map(|s| s.to_string()).collect());
+        path = Some(parts(&shown));
     }
     match path {
         Some(path) => (Some(Name { shown, path }), end + 1),
@@ -2979,18 +3526,22 @@ fn parse_template(cursor: &mut Cursor, position: Position, p: &mut Parse) -> Opt
     let place_of = move |i: usize| if raw_f {
         position_of(begin_line, begin_col + 2 + i)
     } else { position };
-    let chars: Vec<char> = text.chars().collect();
+    let n = text.chars().count();
+    if !room(n * core::mem::size_of::<char>()) { return None; }
+    let mut chars: Vec<char> = Vec::with_capacity(n);
+    chars.extend(text.chars());
+    drop(text);
     let (mut out, mut faulty_f, mut i) = (String::new(), false, 0);
     while i < chars.len() {
         let c = chars[i];
         let twice = i + 1 < chars.len() && chars[i + 1] == c;
-        if c == '{' && twice { out.push('{'); i += 2; continue; }
-        if c == '}' && twice { out.push('}'); i += 2; continue; }
+        if c == '{' && twice { add(&mut out, '{'); i += 2; continue; }
+        if c == '}' && twice { add(&mut out, '}'); i += 2; continue; }
         if c == '}' {
             p.fault(EParseFault::Syntax, place_of(i), said!("a lone '}}': a brace is written '}}}}'"));
             faulty_f = true; i += 1; continue;
         }
-        if c != '{' { out.push(c); i += 1; continue; }
+        if c != '{' { add(&mut out, c); i += 1; continue; }
         let (name, next) = name_at(&chars, i, &place_of, p);
         match name {
             None => faulty_f = true,
@@ -3000,7 +3551,7 @@ fn parse_template(cursor: &mut Cursor, position: Position, p: &mut Parse) -> Opt
                     p.fault(EParseFault::Syntax, place_of(i), m);
                     faulty_f = true;
                 }
-                Some(node) => if let Some(text) = string_of(&node) { out.push_str(text); } else {
+                Some(node) => if let Some(text) = string_of(&node) { add_str(&mut out, text); } else {
                     p.fault(EParseFault::Syntax, place_of(i),
                             said!("'{{{}}}' holds {}; a template fills in strings only", name.shown, kind_text(&node)));
                     faulty_f = true;
@@ -3048,10 +3599,11 @@ fn parse_derived(cursor: &mut Cursor, position: Position, p: &mut Parse) -> Opti
             }
             k += 1;
         }
-        piece_list.push((joined.len(), i_line, start));
+        put(&mut piece_list, (joined.len(), i_line, start));
+        if !grown_by(&mut joined, text.len() + 1) { return None; }
         joined.extend_from_slice(&text[start..end.unwrap_or(text.len())]);
         if let Some(end) = end { cursor.i_col = end + 1; break; }
-        joined.push('\n');
+        put(&mut joined, '\n');
         i_line += 1; k = 0;
     }
     let place_of = move |i: usize| {
@@ -3119,13 +3671,14 @@ impl Derived {
         let mut stack = vec![fresh(Rule::Sum)];
         let mut v: Wide = 0;                    // what the frame that ended computed
         loop {
+            if full_f() { return None; }
             let Some(f) = stack.last_mut() else { return Some(v) };
             let factor_f = match f.rule {
                 Rule::Sum | Rule::Product => {
                     let product_f = matches!(f.rule, Rule::Product);
                     if f.phase == 0 {
                         f.phase = 1;
-                        if !product_f { stack.push(fresh(Rule::Product)); continue; }
+                        if !product_f { put(&mut stack, fresh(Rule::Product)); continue; }
                         true
                     } else {
                         if f.phase == 1 { f.value = v; }
@@ -3139,7 +3692,7 @@ impl Derived {
                         let goes_on = if product_f { next == Some('*') } else { next == Some('+') || next == Some('-') };
                         if !goes_on { v = f.value; stack.pop(); continue; }
                         f.at = self.i; f.op = next.unwrap(); self.i += 1; f.phase = 2;
-                        if !product_f { stack.push(fresh(Rule::Product)); continue; }
+                        if !product_f { put(&mut stack, fresh(Rule::Product)); continue; }
                         true
                     }
                 }
@@ -3162,8 +3715,8 @@ impl Derived {
                 self.blank();
                 let at = self.i;
                 let c = match self.text.get(at) { Some(c) => *c, None => return self.unexpected(place_of, p) };
-                if c == '+' || c == '-' { self.i += 1; stack.push(fresh(Rule::Sign(c, at))); continue; }
-                if c == '(' { self.i += 1; stack.push(fresh(Rule::Bracket)); stack.push(fresh(Rule::Sum)); break; }
+                if c == '+' || c == '-' { self.i += 1; put(&mut stack, fresh(Rule::Sign(c, at))); continue; }
+                if c == '(' { self.i += 1; put(&mut stack, fresh(Rule::Bracket)); put(&mut stack, fresh(Rule::Sum)); break; }
                 v = self.leaf(c, at, place_of, p)?;
                 break;
             }
@@ -3189,7 +3742,7 @@ impl Derived {
         let mut end = at;
         while end < self.text.len() && (self.text[end].is_ascii_alphanumeric() || self.text[end] == '_' || self.text[end] == '.') { end += 1; }
         if end == at { return self.unexpected(place_of, p); }
-        let raw: String = self.text[at..end].iter().collect();
+        let raw: String = string(&self.text[at..end]);
         self.i = end;
         match number(&raw) {
             None                       => { let m = said!("'{}' is no integer", raw); self.fault(at, &m, place_of, p) }
@@ -3220,6 +3773,7 @@ fn digits_end(c: &[char], i: usize) -> usize {
 /// RETURN: bool, 'raw' is a decimal number whole:
 ///         [-+]? (D (\.D?)? | \.D) ([eE][-+]?D)?  with D = [0-9](_?[0-9])*
 fn decimal_f(raw: &str) -> bool {
+    if !room(raw.len() * core::mem::size_of::<char>()) { return false; }
     let c: Vec<char> = raw.chars().collect();
     let mut i = 0;
     if i < c.len() && (c[i] == '+' || c[i] == '-') { i += 1; }
@@ -3304,29 +3858,27 @@ fn skip_blank(cursor: &mut Cursor) {
 ///         the first removed, the first line's leading blanks removed, empty
 ///         lines at both ends dropped.
 fn cleandoc(text: &str) -> String {
+    //  The lines are looked at where they stand; a tab is written as blanks.
     let mut expanded = String::new();
     let mut column = 0;
     for c in text.chars() {
         match c {
-            '\t' => { let n = 8 - column % 8; expanded.push_str(&" ".repeat(n)); column += n; }
-            '\n' | '\r' => { expanded.push(c); column = 0; }
-            _ => { expanded.push(c); column += 1; }
+            '\t' => { let n = 8 - column % 8; for _ in 0..n { add(&mut expanded, ' '); } column += n; }
+            '\n' | '\r' => { add(&mut expanded, c); column = 0; }
+            _ => { add(&mut expanded, c); column += 1; }
         }
     }
-    let mut lines: Vec<Vec<char>> = expanded.split('\n').map(|l| l.chars().collect()).collect();
-    let mut margin = usize::MAX;
-    for line in lines.iter().skip(1) {
-        let content = line.iter().skip_while(|c| **c == ' ').count();
-        if content > 0 { margin = margin.min(line.len() - content); }
+    let blank_n = |line: &str| line.bytes().take_while(|c| *c == b' ').count();
+    let margin  = expanded.split('\n').skip(1).filter(|line| blank_n(line) < line.len()).map(blank_n).min().unwrap_or(0);
+    let mut out = String::new();
+    if !longer(&mut out, expanded.len()) { return out; }
+    for (i, line) in expanded.split('\n').enumerate() {
+        if i > 0 { out.push('\n'); }
+        out.push_str(&line[if i == 0 { blank_n(line) } else { margin.min(blank_n(line)) }..]);
     }
-    if let Some(first) = lines.first_mut() {
-        let n = first.iter().take_while(|c| **c == ' ').count();
-        first.drain(..n);
-    }
-    if margin < usize::MAX {
-        for line in lines.iter_mut().skip(1) { let n = margin.min(line.len()); line.drain(..n); }
-    }
-    while lines.last().is_some_and(|l| l.is_empty()) { lines.pop(); }
-    while lines.first().is_some_and(|l| l.is_empty()) { lines.remove(0); }
-    lines.iter().map(|l| l.iter().collect::<String>()).collect::<Vec<_>>().join("\n")
+    //  Empty lines at both ends are dropped.
+    out.truncate(out.trim_end_matches('\n').len());
+    let n = out.len() - out.trim_start_matches('\n').len();
+    out.drain(..n);
+    out
 }
