@@ -14,9 +14,16 @@
 #include <limits.h>
 #include <math.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* A NODE IS AS LONG AS ITS KIND NEEDS ('_node_size'), shorter than its type:
+ * nothing behind its end is touched, and that is what this warning doubts. */
+#if defined(__GNUC__) && ! defined(__clang__)
+#   pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
 
 static char*
 _copy_n(const char* text, size_t n)
@@ -67,16 +74,16 @@ HwuconFault_to_string(const HwuconFault* self, char* buffer, size_t size)
 }
 
 static void
-_fault(HwuconFaultList* list, HwuconFaultKind kind, const char* file, HwuconPosition position,
-       const char* format, ...)
+_fault_v(HwuconFaultList* list, HwuconFaultKind kind, const char* file, HwuconPosition position,
+         const char* format, va_list arg)
 /* RETURN: nothing; one fault more stands at the list's end.                */
 {
     char*   message;
     int     message_n;
-    va_list arg;
-    va_start(arg, format); message_n = vsnprintf(NULL, 0, format, arg); va_end(arg);
+    va_list again;
+    va_copy(again, arg); message_n = vsnprintf(NULL, 0, format, again); va_end(again);
     message = malloc((size_t)message_n + 1);
-    va_start(arg, format); vsnprintf(message, (size_t)message_n + 1, format, arg); va_end(arg);
+    vsnprintf(message, (size_t)message_n + 1, format, arg);
     if( list->n == list->capacity ) {
         list->capacity = list->capacity ? 2 * list->capacity : 8;
         list->fault    = realloc(list->fault, list->capacity * sizeof(HwuconFault));
@@ -88,15 +95,30 @@ _fault(HwuconFaultList* list, HwuconFaultKind kind, const char* file, HwuconPosi
     list->n += 1;
 }
 
+static void
+_fault(HwuconFaultList* list, HwuconFaultKind kind, const char* file, HwuconPosition position,
+       const char* format, ...)
+/* RETURN: nothing; as '_fault_v'.                                          */
+{ va_list arg; va_start(arg, format); _fault_v(list, kind, file, position, format, arg); va_end(arg); }
+
 unsigned long long
 Hwucon_as_unsigned64(long long value)
 /* RETURN: the unsigned reading of 'value' -- its 64-bit pattern.           */
 { return (unsigned long long)value; }
 
 /* -------------------------------------------------------------- the nodes */
+static size_t
+_node_size(HwuconNodeKind kind)
+/* RETURN: the bytes of a node of that 'kind': A NODE ENDS WITH WHAT ITS KIND
+ *         HOLDS ('hwucon.h'). Most nodes are scalars.                      */
+{
+    return   kind == HWUCON_SCALAR ? offsetof(HwuconNode, item)
+           : kind == HWUCON_LIST   ? offsetof(HwuconNode, entry) : sizeof(HwuconNode);
+}
+
 static HwuconNode*
 _node(HwuconNodeKind kind, HwuconPosition position)
-{ HwuconNode* n = calloc(1, sizeof(HwuconNode)); n->kind = kind; n->position = position; return n; }
+{ HwuconNode* n = calloc(1, _node_size(kind)); n->kind = kind; n->position = position; return n; }
 
 static HwuconNode*
 _scalar(HwuconValueKind value_kind, HwuconPosition position)
@@ -117,13 +139,18 @@ HwuconNode_free(HwuconNode* self)
     HWUCON_FREE_PUSH(self);
     while( n ) {
         HwuconNode* node = stack[--n];
-        if( node->kind == HWUCON_SCALAR && node->value_kind == HWUCON_STR ) free(node->value.s);
-        for(i = 0; i < node->item_n; ++i) HWUCON_FREE_PUSH(node->item[i]);
-        for(i = 0; i < node->entry_n; ++i) { free(node->entry[i].key); HWUCON_FREE_PUSH(node->entry[i].node); }
-        HWUCON_FREE_PUSH(node->given);
-        for(i = 0; i < node->variant_n; ++i) free(node->variant[i]);
-        free(node->variant);
-        free(node->item); free(node->entry); free(node);
+        if( node->kind == HWUCON_SCALAR ) { if( node->value_kind == HWUCON_STR ) free(node->value.s); }
+        else if( node->kind == HWUCON_LIST ) {
+            for(i = 0; i < node->item_n; ++i) HWUCON_FREE_PUSH(node->item[i]);
+            free(node->item);
+        } else {
+            for(i = 0; i < node->entry_n; ++i) { free(node->entry[i].key); HWUCON_FREE_PUSH(node->entry[i].node); }
+            HWUCON_FREE_PUSH(node->given);
+            for(i = 0; i < node->variant_n; ++i) free(node->variant[i]);
+            free(node->variant);
+            free(node->entry);
+        }
+        free(node);
     }
 #   undef HWUCON_FREE_PUSH
     free(stack);
@@ -131,9 +158,11 @@ HwuconNode_free(HwuconNode* self)
 
 HwuconEntry*
 HwuconNode_get(HwuconNode* self, const char* key)
-/* RETURN: the entry named 'key' of the object 'self'; NULL, no such entry. */
+/* RETURN: the entry named 'key' of the object 'self'; NULL, no such entry, or
+ *         'self' is no object.                                             */
 {
     size_t i;
+    if( self->kind != HWUCON_OBJECT ) return NULL;
     for(i = 0; i < self->entry_n; ++i) if( ! strcmp(self->entry[i].key, key) ) return &self->entry[i];
     return NULL;
 }
@@ -297,25 +326,29 @@ _node_copy(const HwuconNode* node)
     while( n ) {
         const HwuconNode* from = stack[--n].from;
         HwuconNode**     to   = stack[n].to;
-        HwuconNode*      copy = malloc(sizeof(HwuconNode));
-        *copy = *from; *to = copy;
-        if( from->kind == HWUCON_SCALAR && from->value_kind == HWUCON_STR ) copy->value.s = strdup(from->value.s);
-        copy->item  = from->item_n ? malloc(from->item_n * sizeof(HwuconNode*)) : NULL;
-        copy->entry = from->entry_n ? malloc(from->entry_n * sizeof(HwuconEntry)) : NULL;
-        copy->variant = from->variant_n ? malloc(from->variant_n * sizeof(char*)) : NULL;
-        copy->item_capacity = from->item_n; copy->entry_capacity = from->entry_n;
-        for(i = 0; i < from->variant_n; ++i) copy->variant[i] = strdup(from->variant[i]);
-        if( n + from->item_n + from->entry_n + 1 > size ) {
-            size  = 2 * (n + from->item_n + from->entry_n + 1);
-            stack = realloc(stack, size * sizeof(Pair));
+        HwuconNode*      copy = malloc(_node_size(from->kind));
+        size_t           inner_n = from->kind == HWUCON_LIST ? from->item_n
+                                 : from->kind == HWUCON_OBJECT ? from->entry_n + 1 : 0;
+        memcpy(copy, from, _node_size(from->kind)); *to = copy;
+        if( n + inner_n > size ) { size = 2 * (n + inner_n); stack = realloc(stack, size * sizeof(Pair)); }
+        if( from->kind == HWUCON_SCALAR ) {
+            if( from->value_kind == HWUCON_STR ) copy->value.s = strdup(from->value.s);
+        } else if( from->kind == HWUCON_LIST ) {
+            copy->item = from->item_n ? malloc(from->item_n * sizeof(HwuconNode*)) : NULL;
+            copy->item_capacity = from->item_n;
+            for(i = 0; i < from->item_n; ++i) { stack[n].from = from->item[i]; stack[n++].to = &copy->item[i]; }
+        } else {
+            copy->entry   = from->entry_n ? malloc(from->entry_n * sizeof(HwuconEntry)) : NULL;
+            copy->entry_capacity = from->entry_n;
+            copy->variant = from->variant_n ? malloc(from->variant_n * sizeof(char*)) : NULL;
+            for(i = 0; i < from->variant_n; ++i) copy->variant[i] = strdup(from->variant[i]);
+            for(i = 0; i < from->entry_n; ++i) {
+                copy->entry[i]     = from->entry[i];
+                copy->entry[i].key = strdup(from->entry[i].key);
+                stack[n].from = from->entry[i].node; stack[n++].to = &copy->entry[i].node;
+            }
+            if( from->given ) { stack[n].from = from->given; stack[n++].to = &copy->given; }
         }
-        for(i = 0; i < from->item_n; ++i) { stack[n].from = from->item[i]; stack[n++].to = &copy->item[i]; }
-        for(i = 0; i < from->entry_n; ++i) {
-            copy->entry[i]     = from->entry[i];
-            copy->entry[i].key = strdup(from->entry[i].key);
-            stack[n].from = from->entry[i].node; stack[n++].to = &copy->entry[i].node;
-        }
-        if( from->given ) { stack[n].from = from->given; stack[n++].to = &copy->given; }
     }
     free(stack);
     return result;
@@ -531,7 +564,10 @@ _keep(HwuconCursor* self, size_t size)
     void*       result;
     size = (size + 15) & ~(size_t)15;
     if( ! block || block->used + size > block->size ) {
-        size_t n = size > 65536 ? size : 65536;
+        /* THE BLOCKS GROW WITH THE TEXT: a small one takes little.          */
+        size_t n = block ? 2 * block->size : 256;
+        if( n > 65536 ) n = 65536;
+        if( n < size )  n = size;
         block = calloc(1, ((sizeof(HwuconBlock) + 15) & ~(size_t)15) + n);
         block->next = self->block; block->size = n;
         self->block = block;
@@ -582,7 +618,7 @@ _child(HwuconCursor* self, int parent, char kind, const char* name)
         /* The table grows with the paths: every record is put in anew.     */
         size_t* old = self->bucket;
         size_t  k, old_n = self->bucket_n;
-        self->bucket_n = old_n ? 4 * old_n : 256;
+        self->bucket_n = old_n ? 4 * old_n : 16;
         self->bucket   = calloc(self->bucket_n, sizeof(size_t));
         free(old);
         for(k = 1; k < self->path_n; ++k) {
@@ -596,7 +632,7 @@ _child(HwuconCursor* self, int parent, char kind, const char* name)
         if( self->path[i].parent == parent && self->path[i].name[0] == kind && ! strcmp(self->path[i].name + 1, name) )
             return (int)i;
     if( self->path_n >= self->path_size ) {
-        self->path_size = self->path_size ? 2 * self->path_size : 256;
+        self->path_size = self->path_size ? 2 * self->path_size : 16;
         self->path      = realloc(self->path, self->path_size * sizeof(HwuconPath));
         if( ! self->path_n ) { memset(&self->path[0], 0, sizeof(HwuconPath)); self->path_n = 1; }
     }
@@ -1066,20 +1102,15 @@ _roman(const char* text, long long* value)
 }
 
 static int
-_without_helper(const char* text, const char* digit_set, char* out, size_t size)
-/* RETURN: 1, 'out' holds the digits with every '_' removed; 0, the text
- *         carries no digit, a character no digit of the radix, or an '_'
- *         that separates nothing.                                         */
+_digits_f(const char* text, const char* digit_set)
+/* RETURN: 1, the text is digits of 'digit_set', an '_' between two at most; 0,
+ *         it carries no digit, another character, or an '_' that separates
+ *         nothing.                                                         */
 {
-    size_t n = strlen(text), i, k = 0;
+    size_t n = strlen(text), i;
     if( ! n || text[0] == '_' || text[n - 1] == '_' || strstr(text, "__") ) return 0;
-    for(i = 0; i < n; ++i) {
-        if( text[i] == '_' ) continue;
-        if( ! strchr(digit_set, text[i]) ) return 0;
-        if( k + 1 < size ) out[k++] = text[i];
-    }
-    out[k] = '\0';
-    return k > 0;
+    for(i = 0; i < n; ++i) if( text[i] != '_' && ! strchr(digit_set, text[i]) ) return 0;
+    return 1;
 }
 
 /* A NUMBER THAT NO VALUE HOLDS (intend/61): '_number' answers this kind and
@@ -1087,14 +1118,13 @@ _without_helper(const char* text, const char* digit_set, char* out, size_t size)
 #define HWUCON_OUT_OF_RANGE ((HwuconValueKind)100)
 enum { RANGE_SIGNED = 1, RANGE_BITS = 2, RANGE_FLOAT = 3 };
 
-static char*
-_range_text(char* buffer, size_t size, const char* raw, int why)
-/* RETURN: 'buffer', the fault's message for a number out of range.          */
+static const char*
+_range_text(int why)
+/* RETURN: the fault's message for a number out of range, '%s' for the number. */
 {
-    if( why == RANGE_BITS )       snprintf(buffer, size, "'%s' has more than 64 bits", raw);
-    else if( why == RANGE_FLOAT ) snprintf(buffer, size, "'%s' lies beyond the range of a float", raw);
-    else snprintf(buffer, size, "'%s' lies beyond the 64-bit signed integers (%lld .. %lld)", raw, LLONG_MIN, LLONG_MAX);
-    return buffer;
+    return   why == RANGE_BITS  ? "'%s' has more than 64 bits"
+           : why == RANGE_FLOAT ? "'%s' lies beyond the range of a float"
+           : "'%s' lies beyond the 64-bit signed integers (-9223372036854775808 .. 9223372036854775807)";
 }
 
 static HwuconValueKind
@@ -1106,9 +1136,9 @@ _number_why(const char* raw, long long* i_value, double* f_value, int* why)
 {
     const char* body = (raw[0] == '+' || raw[0] == '-') ? raw + 1 : raw;
     long long   sign = raw[0] == '-' ? -1 : 1;
-    char        digit[4096];
+    char*       digit;
     size_t      i, k;
-    int         dummy;
+    int         dummy, float_f;
     if( ! why ) why = &dummy;
 
     if( body[0] == '0' && (body[1] == 'r' || body[1] == 'R') ) {
@@ -1121,11 +1151,12 @@ _number_why(const char* raw, long long* i_value, double* f_value, int* why)
         int                radix = (body[1] == 'x' || body[1] == 'X') ? 16 : (body[1] == 'b' || body[1] == 'B') ? 2 : 8;
         const char*        set   = radix == 16 ? "0123456789abcdefABCDEF" : radix == 2 ? "01" : "01234567";
         unsigned long long v     = 0;
-        if( ! _without_helper(body + 2, set, digit, sizeof(digit)) ) return HWUCON_NOT_A_TOKEN;
-        long long pattern;
-        for(i = 0; digit[i]; ++i) {
-            int                c = digit[i];
+        long long          pattern;
+        if( ! _digits_f(body + 2, set) ) return HWUCON_NOT_A_TOKEN;
+        for(i = 2; body[i]; ++i) {
+            int                c = body[i];
             unsigned long long d = (unsigned long long)(c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10);
+            if( c == '_' ) continue;
             if( v > (ULLONG_MAX - d) / (unsigned long long)radix ) { *why = RANGE_BITS; return HWUCON_OUT_OF_RANGE; }
             v = v * (unsigned long long)radix + d;
         }
@@ -1136,15 +1167,18 @@ _number_why(const char* raw, long long* i_value, double* f_value, int* why)
         return HWUCON_INT;
     }
     if( ! _decimal_f(raw) ) return HWUCON_NOT_A_TOKEN;
-    for(i = 0, k = 0; raw[i] && k + 1 < sizeof(digit); ++i) if( raw[i] != '_' ) digit[k++] = raw[i];
+    digit = malloc(strlen(raw) + 1);
+    for(i = 0, k = 0; raw[i]; ++i) if( raw[i] != '_' ) digit[k++] = raw[i];
     digit[k] = '\0';
-    if( strpbrk(digit, ".eE") ) {
-        *f_value = strtod(digit, NULL);
+    float_f  = strpbrk(digit, ".eE") != NULL;
+    errno    = 0;
+    if( float_f ) *f_value = strtod(digit, NULL);
+    else          *i_value = strtoll(digit, NULL, 10);
+    free(digit);
+    if( float_f ) {
         if( isinf(*f_value) ) { *why = RANGE_FLOAT; return HWUCON_OUT_OF_RANGE; }
         return HWUCON_FLOAT;
     }
-    errno    = 0;
-    *i_value = strtoll(digit, NULL, 10);
     if( errno == ERANGE ) { *why = RANGE_SIGNED; return HWUCON_OUT_OF_RANGE; }
     return HWUCON_INT;
 }
@@ -1416,9 +1450,9 @@ _parse_key(HwuconCursor* cursor)
         return NULL;
     }
     if( _operator_run_f(cursor->text + cursor->i_col, n) || (n == 1 && cursor->text[cursor->i_col] == '$') ) {
-        char  what[4096];
-        _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, HwuconCursor_position(cursor), "expected a key, found %s",
-               _what_it_is(cursor->text + cursor->i_col, n, what, sizeof(what)));
+        _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, HwuconCursor_position(cursor),
+               "expected a key, found the %s '%.*s'", cursor->text[cursor->i_col] == '$' ? "template sign" : "operator",
+               (int)n, cursor->text + cursor->i_col);
         return NULL;
     }
     key = _copy_n(cursor->text + cursor->i_col, n);
@@ -1462,9 +1496,7 @@ _parse_bare(HwuconCursor* cursor, HwuconPosition position, int in_list_f)
                 cursor->i_col = from + after_n;
                 kind = _number_why(joined, &i_value, &f_value, &why);
                 if( kind == HWUCON_OUT_OF_RANGE ) {
-                    char message[4200];
-                    _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "%s",
-                           _range_text(message, sizeof(message), joined, why));
+                    _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, _range_text(why), joined);
                     free(joined); free(after); free(raw);
                     return NULL;
                 }
@@ -1514,11 +1546,9 @@ _parse_bare(HwuconCursor* cursor, HwuconPosition position, int in_list_f)
     {
         int why = 0;
         if( ! (node = _interpret(raw, position, &why)) ) {
-            char   message[4200];
             size_t at;
             HwuconCursor_skip_unquoted(cursor);
-            if( why ) _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "%s",
-                             _range_text(message, sizeof(message), raw, why));
+            if( why ) _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, _range_text(why), raw);
             else if( (at = _foreign_index(text, begin, cursor->i_col)) != cursor->i_col )
                 _say_foreign(cursor, at);
             else {
@@ -1550,17 +1580,11 @@ HwuconName_free(HwuconName* self)
     self->path = NULL; self->shown = NULL; self->path_n = 0;
 }
 
-static char*
-HwuconName_key(const HwuconName* self, char* buffer, size_t size)
-/* RETURN: 'buffer', the key the name stands for, as a fault says it: the
- *         path joined by dots.                                             */
-{
-    size_t i, k = 0;
-    buffer[0] = '\0';
-    for(i = 0; i < self->path_n; ++i)
-        k += (size_t)snprintf(buffer + k, k < size ? size - k : 0, "%s%s", i ? "." : "", self->path[i]);
-    return buffer;
-}
+static const char*
+HwuconName_key(const HwuconName* self)
+/* RETURN: the key the name stands for, as a fault says it: a path as it is
+ *         written, a key in quotes without them.                           */
+{ return self->path_n == 1 ? self->path[0] : self->shown; }
 
 static HwuconEntry*
 _member(const HwuconNode* object, const char* name)
@@ -1763,12 +1787,11 @@ _parse_template(HwuconCursor* cursor, HwuconPosition position, const HwuconScope
             size_t           next = 0;
             const HwuconNode* node;
             HwuconName       name;
-            char             key[4096];
             if( ! _name_at(text, n, i, &place, &name, &next) ) { faulty_f = 1; i = next; continue; }
             node = _lookup(&name, scope);
             if( ! node ) {
                 _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, _place_of(&place, i),
-                       "'{%s}': no key '%s' stands above, in this file%s", name.shown, HwuconName_key(&name, key, sizeof(key)),
+                       "'{%s}': no key '%s' stands above, in this file%s", name.shown, HwuconName_key(&name),
                        _nor_handed(cursor));
                 faulty_f = 1;
             } else if( node->kind != HWUCON_SCALAR || node->value_kind != HWUCON_STR ) {
@@ -1815,10 +1838,10 @@ _derived_fault(HwuconDerived* self, size_t i, const char* format, ...)
         self->faulty_f = 1;
     }
     if( ! self->faulty_f ) {
-        char    message[4200];
         va_list arg;
-        va_start(arg, format); vsnprintf(message, sizeof(message), format, arg); va_end(arg);
-        _fault(self->place.cursor->fault, HWUCON_SYNTAX, self->place.cursor->file, _place_of(&self->place, i), "%s", message);
+        va_start(arg, format);
+        _fault_v(self->place.cursor->fault, HWUCON_SYNTAX, self->place.cursor->file, _place_of(&self->place, i), format, arg);
+        va_end(arg);
     }
     self->faulty_f = 1;
     return 0;
@@ -1867,14 +1890,13 @@ _derived_leaf(HwuconDerived* self, long long* value)
         size_t           next = 0;
         const HwuconNode* node;
         HwuconName       name;
-        char             key[4096];
         int              ok = _name_at(self->text, self->n, i, &self->place, &name, &next);
         self->i = next;
         if( ! ok ) { self->faulty_f = 1; return 0; }
         node = _lookup(&name, self->scope);
         if( ! node ) {
             _derived_fault(self, i, "'{%s}': no key '%s' stands above, in this file%s", name.shown,
-                           HwuconName_key(&name, key, sizeof(key)), _nor_handed(self->place.cursor));
+                           HwuconName_key(&name), _nor_handed(self->place.cursor));
             HwuconName_free(&name);
             return 0;
         }
@@ -1900,8 +1922,7 @@ _derived_leaf(HwuconDerived* self, long long* value)
         kind    = _number_why(raw, &i_value, &f_value, &why);
         if( kind == HWUCON_NOT_A_TOKEN )  { _derived_fault(self, i, "'%s' is no integer", raw); free(raw); return 0; }
         if( kind == HWUCON_OUT_OF_RANGE ) {
-            char message[4200];
-            _derived_fault(self, i, "%s", _range_text(message, sizeof(message), raw, why));
+            _derived_fault(self, i, _range_text(why), raw);
             free(raw); return 0;
         }
         if( kind == HWUCON_FLOAT ) { _derived_fault(self, i, "'%s' is a float; an expression computes with integers only", raw); free(raw); return 0; }
@@ -2579,7 +2600,7 @@ _push(HwuconParse* p, HwuconFrameKind kind, HwuconNode* node, const HwuconScope*
  *         another frame is void from here on.                              */
 {
     HwuconFrame* f;
-    if( p->n == p->size ) { p->size = p->size ? 2 * p->size : 16; p->stack = realloc(p->stack, p->size * sizeof(HwuconFrame)); }
+    if( p->n == p->size ) { p->size = p->size ? 2 * p->size : 4; p->stack = realloc(p->stack, p->size * sizeof(HwuconFrame)); }
     f = &p->stack[p->n++];
     memset(f, 0, sizeof(*f));
     f->kind = kind; f->node = node; f->scope = scope; f->path = path;
@@ -2805,7 +2826,6 @@ _joined_name(HwuconCursor* cursor, HwuconFrame* f)
     HwuconPlace      place;
     HwuconName       name;
     size_t           next = 0, i;
-    char             key[4096];
     const HwuconNode* node;
     int              ok;
     memset(&place, 0, sizeof(place));
@@ -2818,7 +2838,7 @@ _joined_name(HwuconCursor* cursor, HwuconFrame* f)
     node = _lookup(&name, f->scope);
     if( ! node ) {
         _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, at, "'{%s}': no key '%s' stands above, in this file%s",
-               name.shown, HwuconName_key(&name, key, sizeof(key)), _nor_handed(cursor));
+               name.shown, HwuconName_key(&name), _nor_handed(cursor));
         f->faulty_f = 1;
     } else if( node->kind != HWUCON_LIST ) {
         _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, at, "'{%s}' holds %s; a list relation joins lists only",
@@ -2981,10 +3001,10 @@ _path_begins(const HwuconCell* longer, const HwuconCell* shorter)
 
 static int
 _column_refused(HwuconCursor* cursor, HwuconCell* cell, const HwuconCell** column, size_t column_n,
-                char* buffer, size_t size)
-/* RETURN: 1, the key of 'cell' is no column beside the 'column_n' of
- *         'column' that are one: 'buffer' says why; 0, it is one, and
- *         'cell' holds its path.                                           */
+                HwuconPosition position)
+/* RETURN: 1, the key of 'cell', at 'position', is no column beside the
+ *         'column_n' of 'column' that are one (fault recorded); 0, it is one,
+ *         and 'cell' holds its path.                                       */
 {
     const char*       key   = cell->key;
     size_t            first = cell->quoted_f ? strlen(key) : strcspn(key, ".");
@@ -2993,17 +3013,17 @@ _column_refused(HwuconCursor* cursor, HwuconCell* cell, const HwuconCell** colum
     if( ! cell->quoted_f && (   (first == 5 && ! strncmp(key, "given", 5))
                              || (first == 8 && ! strncmp(key, "variants", 8))
                              || (first == 7 && ! strncmp(key, "include", 7))) ) {
-        snprintf(buffer, size, "'%s' is no column; a key of that name carries quotes: \"%s\"", key, key);
+        _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "'%s' is no column; a key of that name carries quotes: \"%s\"", key, key);
         return 1;
     }
     cell->path_n = _key_path(cursor, key, cell->quoted_f, &cell->path);
     if( ! cell->path_n ) {
-        snprintf(buffer, size, "'%s' is no path: a name is missing beside a dot", key);
+        _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "'%s' is no path: a name is missing beside a dot", key);
         return 1;
     }
     for(i = 0; i < column_n; ++i)
         if( column[i] && column[i]->path_n == cell->path_n && _path_begins(column[i], cell) ) {
-            snprintf(buffer, size, "column '%s' stands twice", key);
+            _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "column '%s' stands twice", key);
             return 1;
         }
     /* THE FIRST COLUMN THAT LEADS THROUGH ITS PATH -- or, where none does,
@@ -3014,7 +3034,7 @@ _column_refused(HwuconCursor* cursor, HwuconCell* cell, const HwuconCell** colum
         for(i = 0; i < column_n; ++i)
             if( column[i] && _path_begins(cell, column[i]) && (! other || column[i]->path_n < other->path_n) ) other = column[i];
     if( other ) {
-        snprintf(buffer, size, "column '%s' and column '%s' state the same member", key, other->key);
+        _fault(cursor->fault, HWUCON_SYNTAX, cursor->file, position, "column '%s' and column '%s' state the same member", key, other->key);
         return 1;
     }
     return 0;
@@ -3034,7 +3054,6 @@ _parse_head(HwuconCursor* cursor, const char* key)
     const HwuconCell** column = NULL;
     size_t             n = 0, size = 0, k, i;
     HwuconRows*        rows;
-    char               why[4096];
     HwuconFaultList_init(&found);
     cursor->fault = &found;
     HwuconCursor_skip(cursor, 1);
@@ -3073,10 +3092,7 @@ _parse_head(HwuconCursor* cursor, const char* key)
         cell->key = _keep_n(cursor, name, strlen(name)); cell->quoted_f = quoted_f;
         cell->path = NULL; cell->path_n = 0;
         free(name);
-        if( _column_refused(cursor, cell, column, n, why, sizeof(why)) ) {
-            _fault(&found, HWUCON_SYNTAX, cursor->file, position, "%s", why);
-            cell = NULL;
-        }
+        if( _column_refused(cursor, cell, column, n, position) ) cell = NULL;
         column[n++] = cell;
     }
     cursor->fault = said;
@@ -4264,7 +4280,7 @@ Hwucon_parse_stream(FILE* stream, const char* file, HwuconFaultList* fault, cons
     size_t      n      = 0, size = 0, got;
     HwuconNode* document;
     do {
-        size = size ? 2 * size : 4096;
+        size = size ? 2 * size : 1024;
         text = realloc(text, size);
         got  = fread(text + n, 1, size - n, stream);
         n   += got;

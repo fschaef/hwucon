@@ -239,16 +239,16 @@ const char* hwut_sv_hwucon_str(void* node)
 { const char* s = ((HwuconNode*)node)->value.s; return s ? s : ""; }
 
 int hwut_sv_hwucon_item_n(void* node)
-/* RETURN: the number of a list's items.                                    */
-{ return (int)((HwuconNode*)node)->item_n; }
+/* RETURN: the number of a list's items; 0, the node is no list.            */
+{ const HwuconNode* n = node; return n->kind == HWUCON_LIST ? (int)n->item_n : 0; }
 
 void* hwut_sv_hwucon_item(void* node, int i)
 /* RETURN: a list's i-th item.                                              */
 { return ((HwuconNode*)node)->item[i]; }
 
 int hwut_sv_hwucon_entry_n(void* node)
-/* RETURN: the number of an object's entries.                               */
-{ return (int)((HwuconNode*)node)->entry_n; }
+/* RETURN: the number of an object's entries; 0, the node is no object.     */
+{ const HwuconNode* n = node; return n->kind == HWUCON_OBJECT ? (int)n->entry_n : 0; }
 
 const char*
 hwut_sv_hwucon_entry(void* node, int i, int* line, int* column, void** value)

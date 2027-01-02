@@ -68,6 +68,9 @@ typedef enum { HWUCON_NULL, HWUCON_BOOL, HWUCON_INT, HWUCON_FLOAT, HWUCON_STR, H
 struct HwuconNode;
 typedef struct { char* key; HwuconPosition key_position; struct HwuconNode* node; } HwuconEntry;
 
+/* A NODE ENDS WITH WHAT ITS KIND HOLDS: a scalar with 'value', a list with its
+ * items. Look at 'kind' first; what stands behind is not there, and nodes are
+ * made by the functions below, never by 'malloc(sizeof(HwuconNode))'.      */
 typedef struct HwuconNode {
     HwuconNodeKind  kind;
     HwuconPosition  position;
