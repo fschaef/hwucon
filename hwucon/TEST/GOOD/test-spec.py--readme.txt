@@ -1,0 +1,12 @@
+    hosts {
+        alpha { port: 70000, kind: "can", provides: "gcc", caps { timeout: 5 } }
+    }
+    login: "me"
+--- its faults
+    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string
+    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, 1 to 65535, not 70000
+    rig.conf:2:32: TYPE: 'hosts.alpha.kind' is one of: "ssh", "serial", not "can"
+    rig.conf:2:63: VOCABULARY: 'hosts.alpha.caps.timeout' is no key => timeout_sec, memory_mb
+    rig.conf:4:1: VOCABULARY: 'login' is 'hosts' now => hosts { <name> { } }
+--- as the README claims them: True
+<hwut-end>

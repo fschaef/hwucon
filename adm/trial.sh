@@ -10,6 +10,7 @@
 #
 #              'import hwucon' reads a text; 'hwucon.to.json' converts a
 #              file; no hwut stands in the environment
+#              'hwucon.check' holds the file against a spec of one line
 #              'hwucon.libs c <dir>' writes the C port, and a program of ten
 #              lines is compiled with it and reads the same file
 #
@@ -41,6 +42,10 @@ assert [entry.key for entry in document.entry_list] == ["name", "port", "last"]
 PY
 [ "$(empty/bin/hwucon.to.json rig.conf | tr -d ' \n')" = '{"name":"rig","port":7,"last":[1,2]}' ] \
     || failed "'hwucon.to.json' did not write the file as JSON"
+
+printf 'spec { name { kind: "string" }, port { kind: "integer", range: [ 8, 9 ] }, last { kind: [ "integer" ] } }\n' > rig.spec.hwucon
+[ "$(empty/bin/hwucon.check rig.spec.hwucon rig.conf)" = "rig.conf:2:7: TYPE: 'port' is an integer, 8 to 9, not 7" ] \
+    || failed "'hwucon.check' did not hold the file against a spec"
 
 empty/bin/hwucon.libs c "$WORK/port" > libs.txt || failed "'hwucon.libs c' refused"
 grep -q '^AND IS BUILT WITH:' libs.txt          || failed "'hwucon.libs c' did not say how to build"

@@ -1,4 +1,4 @@
-## the contract of 'hwucon': 12 names
+## the contract of 'hwucon': 18 names
     parse          function(source, file, variant_set=None, seen=None, given=None, triggered=None, fault_max=None)
     ObjectNode     class
     Entry          class
@@ -11,5 +11,11 @@
     givens         function(document)
     symbol_table   function(value_db, position=None)
     as_unsigned64  function(value)
+    parse_spec     function(source, file, check_db=None, base_db=None)
+    Spec           class
+    place_of       function(record, key=None, name=None)
+    Place          class
+    E_SpecFault    class
+    UNASKED        a value to hand in
 ## each name stands once: True
 <hwut-end>

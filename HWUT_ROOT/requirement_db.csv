@@ -1,4 +1,4 @@
-# hwurq: written from HWUT_ROOT/REQUIREMENTS/ -- next ReqIF id: REQ-0186
+# hwurq: written from HWUT_ROOT/REQUIREMENTS/ -- next ReqIF id: REQ-0187
 reqif_id ; (requirement)
 REQ-0001 ; test_writing_support
 REQ-0002 ; test_writing_support.python
@@ -169,3 +169,4 @@ REQ-0182 ; test_writing_support.csharp.hwucon_structure
 REQ-0183 ; test_writing_support.csharp.hwucon_tables
 REQ-0184 ; test_writing_support.csharp.hwucon_values
 REQ-0185 ; test_writing_support.csharp.hwucon_variants
+REQ-0186 ; test_writing_support.python.hwucon_spec

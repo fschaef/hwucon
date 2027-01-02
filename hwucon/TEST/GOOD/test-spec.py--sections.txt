@@ -1,0 +1,81 @@
+--- spec
+    spec {
+        deploy { short_for: "flash"
+                 flash { kind: "string" }, retries { kind: "integer" } }
+        choices { list_of_names: true
+                  "<choice>" { name_pattern: "[a-z]+", depth { kind: "integer" } } }
+        limit-of { "<name>" { kind: "number" } }
+    }
+--- text
+    deploy: "x"
+  => Document(deploy=Deploy(flash='x', retries=None), choices=None, limit_of=None)
+--- text
+    deploy { flash: "x", retries: 2 }
+  => Document(deploy=Deploy(flash='x', retries=2), choices=None, limit_of=None)
+--- text
+    deploy: 5
+  => text:1:9: TYPE: 'deploy.flash' is a string, not 5
+--- text
+    choices: [ "a", "b" ]
+  => Document(deploy=None, choices={'a': Choice(depth=None), 'b': Choice(depth=None)}, limit_of=None)
+--- text
+    choices { a { depth: 1 }, B { } }
+  => text:1:27: VOCABULARY: 'choices.B': a name here is of the form '[a-z]+'
+--- text
+    choices: [ "a", "a", 3 ]
+  => text:1:17: TYPE: 'choices': "a" stands twice
+  => text:1:22: TYPE: 'choices' is a list of names, not 3
+--- text
+    choices: "a"
+  => text:1:10: TYPE: 'choices' is a section: choices { ... }
+--- text
+    limit-of { a: 1, b: 2.5, c: "x" }
+  => text:1:29: TYPE: 'limit-of.c' is a number, not "x"
+--- spec
+    spec {
+        launch { kind: "string", needs: [ "alive" ] }
+        alive  { kind: "string", missing: "how does one see that it stands?" }
+        name   { kind: "string", required: true }
+        sign   { gone: "'sign' is struck => delete the entry" }
+        caps   { required: true, network { kind: "boolean" } }
+    }
+--- text
+    name: "a", caps { }
+  => Document(launch=None, alive=None, name='a', caps=Caps(network=None))
+--- text
+    launch: "x", sign: true
+  => text:1:1: VOCABULARY: how does one see that it stands?
+  => text:1:1: VOCABULARY: states no 'name' => name: a string
+  => text:1:1: VOCABULARY: states no 'caps' => caps { ... }
+  => text:1:14: VOCABULARY: 'sign' is struck => delete the entry
+--- text
+    name: "a", caps: 5
+  => text:1:18: TYPE: 'caps' is a section: caps { ... }
+--- spec
+    spec {
+        unknown: "only 'host', not '<key>'"
+        host {
+            text: "'host' is a section"
+            "<host>" {
+                said:    "host '<host>'"
+                unknown: "'<key>' is unknown; there are <keys>"
+                port  { kind: "integer", text: "'<key>' is a port, not <value>" }
+                user  { kind: "string", required: true, missing: "who logs in?" }
+                caps  { memory { kind: "integer" } }
+            }
+        }
+    }
+--- text
+    hosts { }
+  => text:1:1: VOCABULARY: only 'host', not 'hosts'
+--- text
+    host: 1
+  => text:1:7: TYPE: 'host' is a section
+--- text
+    host { a: 5, b { port: "x", usr: "me", caps { memory: "x" } } }
+  => text:1:11: TYPE: host 'a' is a section: a { ... }
+  => text:1:14: VOCABULARY: host 'b': who logs in?
+  => text:1:24: TYPE: host 'b': 'port' is a port, not "x"
+  => text:1:29: VOCABULARY: host 'b': 'usr' is unknown; there are port, user, caps
+  => text:1:55: TYPE: host 'b': 'caps.memory' is an integer, not "x"
+<hwut-end>

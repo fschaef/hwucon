@@ -16,6 +16,8 @@ PURPOSE: WHAT HWUCON OFFERS A PROGRAM. The names below are the contract;
     its keys    key_text, key_place, path_written
     givens      givens, symbol_table
     a value     as_unsigned64
+    a spec      parse_spec -- what a text may hold, said in a text (README
+                section 19); Spec, place_of, Place, E_SpecFault, UNASKED
 ______________________________________________________________________________
 """
 from .parser import (parse,
@@ -23,9 +25,11 @@ from .parser import (parse,
                      key_text, key_place, path_written,
                      givens, symbol_table,
                      as_unsigned64)
+from .spec   import parse_spec, Spec, place_of, Place, E_SpecFault, UNASKED
 
 __all__ = ["parse",
            "ObjectNode", "Entry", "ScalarNode", "ListNode", "Position",
            "key_text", "key_place", "path_written",
            "givens", "symbol_table",
-           "as_unsigned64"]
+           "as_unsigned64",
+           "parse_spec", "Spec", "place_of", "Place", "E_SpecFault", "UNASKED"]

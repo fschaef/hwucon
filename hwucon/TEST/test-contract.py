@@ -16,7 +16,7 @@ PURPOSE: THE NAMES OF 'hwucon/__init__.py' ARE THE CONTRACT. HWUCON is on
          its kind, moves a GOOD and is seen.
 
 CHOICES: names    every name of the contract and what it is -- a function
-                  with its arguments, or a class.
+                  with its arguments, a class, or a value to hand in.
          inside   HWUCON's own modules take nothing from outside HWUCON but
                   the standard library: the package can be lifted out.
          ports    what the parser of each port names of hwut's test-writing
@@ -55,6 +55,8 @@ def test_names():
             print("    %-14s MISSING" % name)
         elif inspect.isclass(thing):
             print("    %-14s class" % name)
+        elif not callable(thing):
+            print("    %-14s a value to hand in" % name)
         else:
             print("    %-14s function%s" % (name, inspect.signature(thing)))
     print("## each name stands once: %s"

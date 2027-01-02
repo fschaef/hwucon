@@ -35,6 +35,7 @@ Repository = "https://github.com/fschaef/hwucon"
 "hwucon.from.toml"  = "hwucon.cli:from_toml"
 "hwucon.from.xml"   = "hwucon.cli:from_xml"
 "hwucon.libs"       = "hwucon.libs:face"
+"hwucon.check"      = "hwucon.check:face"
 
 [tool.setuptools]
 packages             = ["hwucon"]
@@ -45,4 +46,4 @@ include-package-data = true
 version = { file = "adm/version.txt" }
 
 [tool.setuptools.package-data]
-hwucon = ["README.txt", "grammar.txt", "ports/**/*"]
+hwucon = ["README.txt", "grammar.txt", "spec.hwucon", "ports/**/*"]

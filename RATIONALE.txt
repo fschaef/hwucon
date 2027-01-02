@@ -1043,3 +1043,39 @@ COST      The pages are built by a hwut that knows C#: 2.0.0a4 is the first.
           first with .NET.
 GRAVEYARD A NuGet package: later, together with npm and Cargo; until then
           'hwucon.libs csharp <dir>' writes the file out.
+
+T-53  A SPEC SAYS WHAT A TEXT MAY HOLD, AND IS A TEXT (2027-01-02)
+PROBLEM   HWUCON read any text that follows the grammar; what may stand in it
+          was every receiver's own code. hwut wrote it three times, 137
+          places that refuse something, and only Python could ask them.
+DECISION  Ruled 2026-08-24 and 2026-12-29, collected in hwut's intend/86. One
+          source, shaped as the data, interpreted: 'hwucon/spec.py' walks it
+          and makes the classes of what was read. "(c) is the only option
+          for a general case": the spec is the truth, the classes come from
+          it. It is a HWUCON text (README section 19).
+          WORDS AND NAMES ARE PARTED BY SHAPE: a name of the data holds an
+          object, a word of the spec never does. hwut's own hosts file states
+          a key 'kind'; any reserved word would have met its like somewhere.
+          THE SPEC OF A SPEC is 'spec.hwucon', read by the same walk. Its
+          cross references -- a rule that is not there, an expression that
+          does not compile -- are code beside it.
+          EVERY FAULT OF A VALUE SAYS THE WHOLE OF WHAT IS ADMITTED, made from
+          the words: one sentence per value, not one per rule it breaks.
+          WHAT NEEDS CODE is 'check', one hook: a value to keep, or why not.
+          Nothing is raised.
+          THE NAMES 'VOCABULARY' AND 'TYPE' of its faults are hwut's.
+MEASURED  hwut's hosts file read through a spec, in a copy of hwut's tree at
+          4f659e0b: its 33 cases hold, every fault word for word. 121 of the
+          137 places are of a form that the words cover; the others, and
+          every value that hwut turns into an object of its own, are checks.
+COST      No default: absence is 'None', and who uses the value holds the
+          default. A section cannot have a word and a name of one spelling;
+          'use' parts them. The validator is Python's alone; the other ports
+          read a spec, and 'hwucon.check' serves their programs from outside.
+GRAVEYARD Pydantic: it knows no line and column, and turns "5" into 5.
+          Generated source on the disk: a second thing to keep in step. A
+          member list under a word of its own ('keys { ... }', as JSON Schema
+          has 'properties'): one level more than the data has, everywhere. The
+          kind as a small language in a string ("integer, 1 to 9"): a second
+          grammar, without positions. 'gone' as one list at the end: away from
+          the place it speaks of.

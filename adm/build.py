@@ -79,8 +79,9 @@ def main(argv):
     wheel, port_files = built(target)
     with zipfile.ZipFile(wheel) as archive: name_set = set(archive.namelist())
     if "hwucon/parser.py" not in name_set or "hwucon/libs.py" not in name_set \
+       or "hwucon/spec.hwucon" not in name_set \
        or any("/TEST/" in name for name in name_set):
-        sys.stderr.write("adm/build.py: '%s' lacks the parser or the face, or holds pages\n" % wheel)
+        sys.stderr.write("adm/build.py: '%s' lacks the parser, the face or the spec of a spec, or holds pages\n" % wheel)
         return 1
     missing = [path for path in port_files if "hwucon/ports/" + path not in name_set]
     if missing or not port_files:

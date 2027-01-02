@@ -753,22 +753,15 @@ H-51 THE CALLER DECIDES WHAT A FAULT MEANS FOR HIM. The reader hands back
 
 ENFORCING STRUCTURE. The language knows no key and no type of a key: every
 text that follows the grammar reads. Which keys may stand where, of which
-kind, is the RECEIVER'S law, and he enforces it on the tree:
+kind, is the RECEIVER'S law.
 
-    - walk the tree; for each entry, look its key up in his own table of
-      what may stand in this object;
-    - an unknown key, a value of the wrong kind, a missing key: a fault of
-      HIS, at the position the tree carries (H-7), so that his message
-      points into the text as the reader's do;
-    - keys of a 'given' block never reach him (H-44).
-
-hwut does exactly this for its own files ('engine/orchestrator/
-exploration/validator.py': "VOCABULARY: unknown key 'root_dir'").
-
-H-52 NOTHING GENERIC FOR THIS EXISTS YET: no schema text, no checker in
-     the library. Whether structure is stated in a HWUCON text of its own
-     (a schema), and what that text may say, is OPEN (section 14, o-5).
-     shown by: NONE
+H-52 HE SAYS IT IN A SPEC, a HWUCON text of its own (section 19, built
+     2027-01-02): 'parse_spec' reads it, and every text is then held against
+     it, each fault at its position. Where no spec is wanted he walks the
+     tree himself: an unknown key, a value of the wrong kind, a missing key
+     is a fault of HIS, at the position the tree carries (H-7). Keys of a
+     'given' block never reach him (H-44).
+     shown by: spec 'readme'
 
 
 13 BUILT 2026-12-19: WHAT CHANGED, AND THE CONVERTER
@@ -803,8 +796,7 @@ ______________________________________________________________________________
 THE RECORD, no rule of its own (section 0).
 
 What was open while this was written, as it was ruled; o-5 and o-13 stand
-open. Every rule above is shown by a test but H-52, which says what does
-not exist.
+open. Every rule above is shown by a test.
 
 o-1 .. o-3  RULED 2026-12-19 and built: a comment marker ends a key as it
      ends a value (H-13, H-20); a name is written as its key is written
@@ -819,7 +811,8 @@ o-4  MERGING TWO TEXTS is no part of the language (H-3, H-8). Whoever
 
 o-5  NOT HERE YET, for a life outside hwut: a conformance suite that runs
      without hwut (texts in, the expected tree and faults out); packages
-     per language; editor colouring; a schema (H-52).
+     per language. Editor colouring is there ('editors/'), a schema too
+     (section 19).
 
 o-6  RULED 2026-12-19: a brace after a key binds with or without ':'
      (HOCON does both); '!"..."' stands -- A RELATION IS NO OPERATION
@@ -1307,3 +1300,159 @@ port answers the page 'test-tables' of 'hwut/support/test_writing/python/TEST'
      shown by: the page 'test-tables' of every port
 The work per row is constant.
      shown by: tables 'growth'
+
+
+19 A SPEC: WHAT A TEXT MAY HOLD, SAID IN A TEXT
+______________________________________________________________________________
+
+Whoever reads a configuration knows which keys it may state and what each
+holds. Written as code, that knowledge stands in many places and serves one
+program. A SPEC states it once, as HWUCON. It is THE ONE SOURCE (ruled
+2026-12-29): the checks walk it, the classes of what was read are made from
+it, and a person or an editor reads it.
+
+    caps {
+        timeout_sec { kind: "number",  above: 0, doc: "wall clock, in seconds" }
+        memory_mb   { kind: "integer", above: 0 }
+    }
+
+It is shaped as the text it describes: the name in the margin, sections in
+braces. The example whole -- a spec, and a text with faults:
+
+    spec {
+        title { kind: "string", required: true, doc: "what the rig is" }
+        caps  { use: [ "caps" ] }
+        hosts {
+            "<host>" {
+                port     { kind: "integer", range: [ 1, 65535 ] }
+                kind     { kind: "string", one_of: [ "ssh", "serial" ] }
+                provides { kind: [ "string" ], once: true }
+                caps     { use: [ "caps" ] }
+            }
+        }
+        login { gone: "'login' is 'hosts' now => hosts { <name> { } }" }
+    }
+    rule {
+        caps {
+            timeout_sec { kind: "number",  above: 0, doc: "wall clock, in seconds" }
+            memory_mb   { kind: "integer", above: 0 }
+        }
+    }
+
+    hosts {
+        alpha { port: 70000, kind: "can", provides: "gcc", caps { timeout: 5 } }
+    }
+    login: "me"
+
+It reads to
+
+    rig.conf:1:1: VOCABULARY: states no 'title' => title: a string
+    rig.conf:2:19: TYPE: 'hosts.alpha.port' is an integer, 1 to 65535, not 70000
+    rig.conf:2:32: TYPE: 'hosts.alpha.kind' is one of: "ssh", "serial", not "can"
+    rig.conf:2:63: VOCABULARY: 'hosts.alpha.caps.timeout' is no key => timeout_sec, memory_mb
+    rig.conf:4:1: VOCABULARY: 'login' is 'hosts' now => hosts { <name> { } }
+
+H-92 THE WORDS OF THE SPEC AND THE NAMES OF THE DATA ARE PARTED BY SHAPE: a
+     name of the data holds an object '{ }', a word of the spec never does.
+     So every name can be described, one that is spelt as a word too: 'kind'
+     above is both. A section can have the word and the name of one spelling
+     no more than any object states a key twice (H-8): the names then go
+     into a rule, and the word stands beside 'use'.
+     shown by: spec 'names'
+
+H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
+
+     of a value      kind           "string" "integer" "float" "number"
+                                    "boolean" "any"; in '[ ]': a list of them.
+                                    'float' takes an integer and makes it a
+                                    float, 'number' keeps what stands there
+                     or             [ ... ] values admitted beside the kind:
+                                    or: [ "any" ], or: [ null ]
+                     one_of         [ ... ] the only values admitted
+                     range          [ 1, 255 ], [ 1, null ]: null, no bound
+                     above, below   the bound itself is out
+                     pattern        the whole string fits it
+                     not_empty      more than blanks; for a list, an item
+     of a list       length, once   so many items; none twice. The words
+                                    above hold for each item, 'or' for the
+                                    whole
+     of a section    use            [ ... ] rules whose names stand here too
+                     short_for      a value without '{ }' is the value of this
+                                    name: 'deploy: "x"', deploy { flash: "x" }
+                     list_of_names  '[ "a", "b" ]' reads as 'a { }, b { }'
+                     said           how faults name it: "host '<host>'"
+                     unknown        the fault of an unknown name in it
+     at any place    required       not to state it is a fault
+                     needs          [ ... ] what is stated beside it
+                     gone           the name is refused; this is the remedy
+                     check          H-97
+                     text, missing  the fault, in place of the usual one
+                     doc            what it is for
+                     name_pattern   of a '<name>': the whole name fits it
+
+     In the texts of faults '<key>', '<value>', '<keys>' and the free names
+     around ('<host>') are put in.
+     shown by: spec 'values', 'sections'
+
+H-94 A NAME THAT THE AUTHOR CHOOSES IS WRITTEN '"<host>"': any number of
+     them, each holding what stands there. One per section; the names it
+     states go before it.
+     shown by: spec 'sections', 'names'
+
+H-95 A RULE IS A GROUP THAT STANDS IN TWO OR MORE PLACES. One that stands in
+     one place is written in its place. A rule may hold itself, in one of
+     its names: a tree of any depth.
+     shown by: spec 'rules'
+
+H-96 WHAT IS READ COMES IN CLASSES MADE FROM THE SPEC, frozen, as the program
+     starts; nothing is written to the disk. One class per section, one per
+     rule wherever it stands; free names alone are a dict. WHAT IS NOT STATED
+     IS 'None': a spec knows no default, who uses the value holds that.
+
+         spec, fault_list = hwucon.parse_spec(text, "rig.spec.hwucon")
+         rig,  fault_list = spec.parse(text, "rig.conf")
+         rig.hosts["alpha"].caps.timeout_sec
+         hwucon.place_of(rig.hosts["alpha"], "port")     # a Position, or None
+
+     A field is the name, what Python cannot spell made '_': 'write-dir' is
+     'write_dir', 'from' is 'from_'. METHODS OF THE PROGRAM come by 'base_db',
+     the place of a section in the spec -> the class to derive from:
+     { "rule.caps": Caps }. The classes stand in 'spec.class_db'.
+     shown by: spec 'records'
+
+H-97 WHAT NO SPEC CAN SAY IS A FUNCTION OF THE PROGRAM, named with 'check' and
+     handed in with 'check_db': that a file stands, that an expression
+     compiles. It answers the value to keep, or why not:
+
+         def file_stands(value, place):
+             if os.path.isfile(value): return value, None
+             return None, "'%s': no such file" % value
+
+     Of a section it is asked with the record, once nothing in it has a
+     fault. A check that nobody hands in is a fault of the spec: nothing is
+     passed over in silence.
+     shown by: spec 'checks'
+
+H-98 THE PROGRAM'S OWN WORDS. 'words: [ "unit" ]' beside 'spec' admits them at
+     every name; the spec does not look into them, 'spec.own("unit")' gives
+     them by their place.
+     shown by: spec 'records'
+
+H-99 A SPEC IS HELD AGAINST A SPEC: 'hwucon/spec.hwucon' says what a spec may
+     hold, in the same words, and holds to itself. A spec with a fault checks
+     nothing.
+     shown by: spec 'itself', 'faulty', 'mutated'
+
+H-100 A TEXT THAT DOES NOT PARSE IS NOT HELD AGAINST THE SPEC: what is absent
+     may be what the fault took away (H-49). One that parses gives every
+     fault, in the order of the text, and what reads without one.
+     shown by: spec 'records'
+
+FROM THE COMMAND LINE, for a program in any language:
+
+    hwucon.check rig.spec.hwucon                 the spec, a line per name
+    hwucon.check rig.spec.hwucon rig.conf ...    every fault; exit 1 with one
+     shown by: spec-command 'check'
+
+The validator is the reference's alone (Python). A spec is HWUCON: each of
+the other implementations reads it.

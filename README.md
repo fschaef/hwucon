@@ -24,6 +24,33 @@ same in every language, fault for fault and column for column.
 Python 3.11 or later, nothing else. The faces `hwucon.to.json`, `.toml`,
 `.xml`, `.csv`, `.hocon` and `hwucon.from.*` convert a file.
 
+## Say what a text may hold
+
+A **spec** states it once, in HWUCON, shaped as the text it describes:
+
+    spec {
+        title { kind: "string", required: true }
+        caps {
+            timeout_sec { kind: "number",  above: 0 }
+            memory_mb   { kind: "integer", above: 0 }
+        }
+    }
+
+From a program, the values come in classes made from the spec, every fault at
+its line and column:
+
+    spec, faults = hwucon.parse_spec(open("rig.spec.hwucon"), "rig.spec.hwucon")
+    rig,  faults = spec.parse(open("rig.conf"), "rig.conf")
+    rig.caps.timeout_sec          # None where the text does not state it
+
+From the command line, for a program in any language:
+
+    hwucon.check rig.spec.hwucon rig.conf
+
+    rig.conf:3:18: TYPE: 'caps.timeout_sec' is a number, above 0, not 0
+
+Every word of a spec: `hwucon/README.txt`, section 19.
+
 The parser in another language comes with the same package, as source files:
 
     hwucon.libs c ~/rig/hwucon     # writes the C port, says how to build with it

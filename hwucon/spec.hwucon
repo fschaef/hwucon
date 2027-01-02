@@ -1,0 +1,56 @@
+#  SPDX-License: MIT; Project HWUCON; (C) Frank-Rene Schaefer
+#  ---------------------------------------------------------------------------
+#  THE SPEC OF A SPEC: what the text may hold that says what another text may
+#  hold (README section 19). It is a spec like any other, and its own first
+#  example: every spec is checked against this one, this one too.
+#
+#  ONE RULE PARTS THE WORDS FROM THE NAMES: a name of the data holds an
+#  object '{ }', a word of the spec never does.
+#  ---------------------------------------------------------------------------
+spec {
+    spec  { required: true, use: [ "entry" ], doc: "the text that is described, from its outermost level"
+            unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
+    rule  { doc: "groups that stand in two or more places"
+            "<rule>" { use: [ "entry" ]
+                       unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" } }
+    words { kind: [ "string" ], once: true, doc: "words of the program that uses the spec: admitted everywhere, not looked into" }
+}
+
+rule {
+    #  One name of the data: a value where it states 'kind', a section else.
+    entry {
+        "<name>"      { use: [ "entry" ]
+                        unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
+
+        #  WHAT A VALUE IS
+        kind          { kind: [ "string" ], length: 1,      doc: "in '[ ]': a list of them, where one alone is a list of one"
+                        one_of: [ "string", "integer", "float", "number", "boolean", "any" ]
+                        text: "<value> is no kind => string, integer, float, number, boolean, any; in '[ ]' a list of them" }
+        or            { kind: [ "any" ],    not_empty: true, doc: "values admitted beside the kind" }
+        one_of        { kind: [ "any" ],    not_empty: true, doc: "the only values admitted" }
+        range         { kind: [ "any" ],    length: 2,       doc: "the least and the greatest; null: no bound" }
+        above         { kind: "number",                      doc: "greater than this" }
+        below         { kind: "number",                      doc: "less than this" }
+        pattern       { kind: "string",                      doc: "a regular expression the whole string fits" }
+        not_empty     { kind: "boolean",                     doc: "a string holds more than blanks, a list an item" }
+        length        { kind: "integer", range: [ 1, null ], doc: "how many items the list has" }
+        once          { kind: "boolean",                     doc: "no item stands twice" }
+
+        #  WHAT A SECTION IS
+        use           { kind: [ "string" ], not_empty: true, once: true, doc: "the rules whose names stand here too" }
+        short_for     { kind: "string",                      doc: "the name that a value alone, without '{ }', is the value of" }
+        list_of_names { kind: "boolean",                     doc: "a list of names reads as one empty section each" }
+        name_pattern  { kind: "string",                      doc: "of a '<name>': a regular expression the whole name fits" }
+        said          { kind: "string",                      doc: "how faults name this section: host '<host>'" }
+        unknown       { kind: "string",                      doc: "the fault of an unknown name in it, in place of the usual one" }
+
+        #  WHAT HOLDS AT THE PLACE
+        required      { kind: "boolean",                     doc: "not to state it is a fault" }
+        missing       { kind: "string",                      doc: "that fault, in place of the usual one" }
+        needs         { kind: [ "string" ], not_empty: true, doc: "the names that are stated beside it" }
+        gone          { kind: "string",  not_empty: true,    doc: "the name is refused; this is the remedy" }
+        check         { kind: "string",  not_empty: true,    doc: "the function of the program that has the last word" }
+        text          { kind: "string",                      doc: "the fault of a wrong value, in place of the usual one" }
+        doc           { kind: "string",                      doc: "what it is for" }
+    }
+}

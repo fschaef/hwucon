@@ -1,0 +1,2 @@
+What a text may hold is said in a spec, itself HWUCON: names, kinds, bounds, what is required and what is gone. 'parse_spec' reads it, and a text held against it gives every fault at its line and column, and its values in classes made from the spec. What no spec can say is a function of the program. A spec is held against the spec of a spec. 'hwucon.check' does it from the command line.
+README of hwucon, H-92 to H-100; ruled 2026-08-24 and 2026-12-29.

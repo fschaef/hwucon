@@ -1,0 +1,27 @@
+    words: [ "unit" ]
+    spec {
+        caps      { use: [ "caps" ] }
+        write-dir { kind: [ "string" ] }
+        from      { kind: "integer", unit: "ms" }
+        env       { path { kind: "string" }, "<variable>" { kind: "string" } }
+    }
+    rule { caps { timeout { kind: "number", or: [ null ], unit: "s" }, memory { kind: "integer" } } }
+    no fault
+    Document(caps=Caps(timeout=5, memory=None), write_dir=('a',), from_=None, env=Env(path='p', variable={'HOME': '/h'}))
+    a field per name:  ('a',), None
+    a method of ours:  over(9) True, over(1) False
+    place of caps.timeout  1:8
+    place of caps.memory   None
+    place of caps          1:1
+    place of env.HOME      3:7
+    'null' where admitted: None, stated at 1:8; not stated: None
+    a record is not written to
+    equal where the values are, wherever they stand: True
+    own words: {'rule.caps.timeout': 's', 'spec.from': 'ms'}, {}
+--- a text with a fault of its own is not held against the spec
+    None
+    rig:1:16: SYNTAX: a value is missing after ':'; nothing is written 'null'
+--- the room for faults
+    rig:1:1: VOCABULARY: 'a' is no key => caps, write-dir, from, env
+    rig:2:1: VOCABULARY: 'b' is no key => caps, write-dir, from, env
+<hwut-end>
