@@ -67,6 +67,8 @@ jobs:
           grep "RESULTS" "$RUNNER_TEMP/census.txt" | tail -1
           grep "^NOTE: toolbox\|^NOTE: verdicts" "$RUNNER_TEMP/census.txt" || true
           hwut.report.list --fail || true
+          #  WHY, for the red ones: what the run said of them.
+          grep -v "\[OK\]\|^START" "$RUNNER_TEMP/census.txt" | head -300 || true
           git status -s
       - name: the verdict
         run: |

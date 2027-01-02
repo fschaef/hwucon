@@ -1,6 +1,8 @@
 // @hwut {
 //     title:      "HWUCON parser: built with less"
-//     build      { framework: "make", target: "%.exe" }
+//     # 21 parsers, unoptimised: 120 MB on disk, a program of 28 MB.
+//     build      { framework: "make", target: "%.exe", caps { disk_mb: 1024, file_size_mb: 64, timeout_sec: 900, cpu_sec: 300 } }
+//     caps       { timeout_sec: 300, cpu_sec: 300 }
 //     choices:    ["forms", "numbers", "same", "memory"]
 //     requirements: ["test_writing_support.rust.hwucon_tailored"]
 //     interactive: true
