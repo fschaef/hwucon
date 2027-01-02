@@ -3,12 +3,12 @@
     no fault
 --- printed
     spec                     as 'entry', REQUIRED -- the text that is described, from its outermost level
-    rule                      -- groups that stand in two or more places
+    rule                      -- what stands in two or more places: a section, or a value
         <rule>               as 'entry'
     words                    a string or a list of them, each once -- words of the program that uses the spec: admitted everywhere, not looked into
 
     entry:
-        kind                 a list of 1, each one of: "string", "integer", "float", "number", "boolean", "any" -- in '[ ]': a list of them, where one alone is a list of one
+        kind                 a list of 1 strings, not empty -- string, integer, float, number, boolean, any, or a rule; in '[ ]': a list of them, one alone is a list of one
         or                   a value or a list of them, not empty -- values admitted beside the kind
         one_of               a value or a list of them, not empty -- the only values admitted
         constraint           a string or a list of them, not empty -- of a number: '>= 1, <= 9', all of it holds; of a list, one
@@ -17,7 +17,7 @@
         not_empty            true or false -- a string holds more than blanks, a list an item
         length               an integer, >= 1 -- how many items the list has
         once                 true or false -- no item stands twice
-        use                  a string or a list of them, not empty, each once -- the rules whose names stand here too
+        use                  a string or a list of them, not empty, each once -- the rules, sections, whose names stand here too
         short_for            a string -- the name that a value alone, without '{ }', is the value of
         list_of_names        true or false -- a list of names reads as one empty section each
         name_glob            a string or a list of them, not empty -- of a '<name>': as 'glob', for the name

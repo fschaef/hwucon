@@ -8,11 +8,11 @@
   => no spec
 --- text
     spec { a { kind: "strng" } }
-  => spec:1:18: TYPE: "strng" is no kind => string, integer, float, number, boolean, any; in '[ ]' a list of them
+  => spec:1:18: TYPE: "strng" is no kind => string, integer, float, number, boolean, any
   => no spec
 --- text
     spec { a { kind: [ "string", "integer" ] } }
-  => spec:1:18: TYPE: a list is no kind => string, integer, float, number, boolean, any; in '[ ]' a list of them
+  => spec:1:18: TYPE: 'kind' names a kind or a rule, in '[ ]' for a list of them, not a list
   => no spec
 --- text
     spec { a { kind: "string", requird: true } }
@@ -98,6 +98,45 @@
 --- text
     spec { a { use: [ "nope" ] } }
   => spec:1:12: VOCABULARY: 'nope' is no rule => rule { nope { } }
+  => no spec
+--- text
+    spec { a { use: [ "port" ] } }
+    rule { port { kind: "integer" } }
+  => spec:1:12: TYPE: 'port' is a value => kind: "port"
+  => no spec
+--- text
+    spec { a { kind: "caps" } }
+    rule { caps { x { kind: "string" } } }
+  => spec:1:18: TYPE: 'caps' is a section => use: [ "caps" ]
+  => no spec
+--- text
+    spec { a { kind: "prt" } }
+    rule { port { kind: "integer" }, caps { } }
+  => spec:1:18: TYPE: "prt" is no kind => string, integer, float, number, boolean, any, port
+  => no spec
+--- text
+    spec { a { kind: "b" } }
+    rule { b { kind: "c" }, c { kind: "b" }, d { kind: "d" } }
+  => spec:2:18: TYPE: 'b' is of its own kind
+  => spec:2:52: TYPE: 'd' is of its own kind
+  => no spec
+--- text
+    spec { a { kind: [ "names" ] } }
+    rule { names { kind: [ "string" ] } }
+  => spec:1:18: TYPE: 'names' is a list already: a list of lists is no kind
+  => no spec
+--- text
+    spec { a { kind: "port", glob: "x", one_of: [ 5, "x", 0 ] } }
+    rule { port { kind: "integer", constraint: "> 0" } }
+  => spec:1:26: VOCABULARY: 'glob' says something of a string
+  => spec:1:37: TYPE: 'one_of' admits "x", and 'kind' does not
+  => spec:1:37: TYPE: 'one_of' admits 0, and 'kind' does not
+  => no spec
+--- text
+    rule { string { kind: "integer" }, port { kind: "integer", required: true } }
+    spec { }
+  => spec:1:8: VOCABULARY: 'string' is a kind of its own => another name for the rule
+  => spec:1:60: VOCABULARY: 'required' says something of one place => state it where the name stands
   => no spec
 --- text
     spec { a { use: [ "r" ] } }

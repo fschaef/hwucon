@@ -99,9 +99,14 @@ def place_of(record, key=None, name=None):
 @dataclass(slots=True)
 class _Value:
     """A name of the data that holds a value: what its words say."""
-    word_db: dict                  # word -> plain value
-    list_f:  bool                  # 'kind: [ ... ]'
-    kind:    str                   # "string", "integer", ...
+    word_db:   dict                # word -> plain value
+    of_f:      bool                # 'kind: [ ... ]': a list of what 'kind' says
+    kind_word: str                 # "integer", or the rule that it is: "port"
+    entry:     Entry               # where it stands in the spec
+    #  WHAT 'kind_word' COMES TO, once every rule is known:
+    base:      object = None       # _Value, the rule; None, a kind of its own
+    kind:      str    = None       # "string", "integer", ... at the bottom
+    list_f:    bool   = False      # a list, by its own '[ ]' or its rule's
     constraint_tuple: tuple = None # 'constraint', as 'constraint_of' gives it,
                                    # one per item; None: none is stated
 
@@ -132,6 +137,7 @@ _VALUE_WORD_TUPLE = ("kind", "or", "one_of", "constraint", "glob",
 _SECTION_WORD_TUPLE = ("use", "short_for", "list_of_names", "said", "unknown")
 _LIST_WORD_TUPLE    = ("length", "once")
 _NUMBER_KIND_TUPLE  = ("integer", "float", "number")
+_ONE_PLACE          = "one place => state it where the name stands"
 _ABSENT = object()                 # no value: a fault stands for it
 
 _FREE_RE = re.compile(r"<[^<>]+>\Z")
@@ -192,27 +198,67 @@ def _constraint_text(word_db, prefix=""):
     return result
 
 
-def _what(value):
-    """RETURN: str, what the _Value 'value' admits, whole: 'an integer, >= 1,
-    <= 65535', 'a list of 2 strings', 'one of: "ssh", "serial"'."""
-    word_db    = value.word_db
-    one, many  = _KIND_TEXT_DB[value.kind]
-    one_of     = word_db.get("one_of")
-    part_list  = []
+def _whole_list(value):
+    """RETURN: list of _Value, 'value' and the rules that it is, as a whole:
+    those behind a '[ ]' say something of an item and are not among them."""
+    result = [value]
+    while value.base is not None and not value.of_f:
+        value = value.base
+        result.append(value)
+    return result
+
+
+def _whole_or(value):
+    """RETURN: list, the plain values admitted beside the kind, those of its
+    rules too -- up to one that names with 'one_of' all there are."""
+    result = []
+    for each in _whole_list(value):
+        result += each.word_db.get("or", ())
+        if "one_of" in each.word_db: break
+    return result
+
+
+def _check_list(value):
+    """RETURN: list of str, the checks that 'value' is asked as a whole: those
+    of its rules first."""
+    return [each.word_db["check"] for each in reversed(_whole_list(value))
+            if "check" in each.word_db]
+
+
+def _text_of(value, item_f):
+    """RETURN: str, the spec's own text for a wrong 'value' -- where 'item_f',
+    for a wrong item, which the rule behind a '[ ]' may state --; None, where
+    there is none."""
+    while value is not None:
+        if "text" in value.word_db: return value.word_db["text"]
+        if value.of_f and not item_f: return None
+        value = value.base
+    return None
+
+
+def _kind_text(value, named_f):
+    """RETURN: str, the kind of 'value' with its '[ ]', 'one_of' and 'length',
+    as '_what' takes it: 'an integer', 'a list of 2 strings'."""
+    one_of, number = value.word_db.get("one_of"), value.word_db.get("length")
+    one, many      = _KIND_TEXT_DB[value.kind]
+    if value.base is not None:
+        one, many = "as '%s'" % value.kind_word if named_f else _what(value.base), None
     if one_of is not None:
-        one = "one of: %s" % ", ".join(_shown(v) for v in one_of)
-    if value.list_f:
-        number = word_db.get("length")
-        if number is None:
-            part_list.append("%s%s or a list of them"
-                             % (one, "" if one_of is None else ","))
-        else:
-            part_list.append("a list of %s %s" % (number, many)
-                             if one_of is None else
-                             "a list of %s, each %s" % (number, one))
-    else:
-        part_list.append(one)
-    part_list += _constraint_text(word_db)
+        one, many = "one of: %s" % ", ".join(_shown(v) for v in one_of), None
+    comma = "" if many else ","
+    if value.of_f or value.list_f and one_of is not None:
+        if number is None: return "%s%s or a list of them" % (one, comma)
+        return "a list of %s %s" % (number, many) if many else \
+               "a list of %s, each %s" % (number, one)
+    return one if number is None else "%s, %s of them" % (one, number)
+
+
+def _what(value, named_f=False):
+    """RETURN: str, what the _Value 'value' admits, whole: 'an integer, >= 1,
+    <= 65535', 'a list of 2 strings', 'one of: "ssh", "serial"'; where
+    'named_f', the rule that it is by its name: "as 'port'"."""
+    word_db   = value.word_db
+    part_list = [_kind_text(value, named_f)] + _constraint_text(word_db)
     if word_db.get("not_empty"): part_list.append("not empty")
     if word_db.get("once"):      part_list.append("each once")
     text = ", ".join(part_list)
@@ -242,16 +288,31 @@ def _among(value, admitted_tuple):
 def _item(value, item):
     """RETURN: object, the plain 'item' as the _Value 'value' takes it: one
     value, or one item of its list; _ABSENT, where it does not."""
+    base = value.base
+    if base is None: item = _of_kind(value.kind, item)
+    elif value.of_f and _among(item, _whole_or(base)): return item
+    else: item = _item(base, item)
+    return item if item is not _ABSENT and _own_fits(value, item) else _ABSENT
+
+
+def _own_fits(value, item):
+    """RETURN: bool, True where the 'item', of the kind of 'value', is what
+    the words beside that kind ask for."""
     word_db = value.word_db
-    item    = _of_kind(value.kind, item)
-    if item is _ABSENT: return _ABSENT
-    if "one_of" in word_db and not _among(item, word_db["one_of"]): return _ABSENT
+    if "one_of" in word_db and not _among(item, word_db["one_of"]): return False
     if value.constraint_tuple is not None \
-       and not number_fits(value.constraint_tuple, item): return _ABSENT
-    if isinstance(item, str):
-        if not text_fits(word_db.get("glob"), word_db.get("regex"), item): return _ABSENT
-        if word_db.get("not_empty") and not item.strip(): return _ABSENT
-    return item
+       and not number_fits(value.constraint_tuple, item): return False
+    if not isinstance(item, str): return True
+    return text_fits(word_db.get("glob"), word_db.get("regex"), item) \
+       and not (word_db.get("not_empty") and not item.strip())
+
+
+def _number_fits(value, number):
+    """RETURN: bool, True where a list of so many items is what 'value' and
+    its rules ask for."""
+    return all(each.word_db.get("length", number) == number
+               and not (each.word_db.get("not_empty") and not number)
+               for each in _whole_list(value))
 
 
 # --- the walk ---------------------------------------------------------------
@@ -329,27 +390,31 @@ class _Walk:
         return self._checked(member, entry, at, result)
 
     def _checked(self, member, entry, at, value):
-        """RETURN: object, 'value' as the program's own check leaves it;
+        """RETURN: object, 'value' as the program's own checks leave it;
         'value', where the spec names none; _ABSENT, where it is refused."""
-        name = member.word_db.get("check") if isinstance(member, _Value) \
-               else _word(member, "check")
-        if name is None: return value
-        place = Place(self.file, at.path, at.text(), entry.node.position,
-                      entry.key_position, entry.node)
-        kept, why = self.check_db[name](value, place)
-        if not why: return kept
-        for each in [why] if isinstance(why, (str, SpecFault)) else why:
-            self.fault_list.append(place.fault(each) if isinstance(each, str)
-                                   else each)
-        return _ABSENT
+        if isinstance(member, _Value): name_list = _check_list(member)
+        else: name_list = [name for name in [_word(member, "check")] if name is not None]
+        return self._asked(name_list, entry, at, entry.node, value)
 
-    def _wrong(self, member, entry, at, node, usual, around=None):
-        """RETURN: _ABSENT. The fault of a wrong value: the spec's own text,
-        where it states one, else 'usual'. 'around', where 'member' is a
-        section: the _At it stands in, whose name goes before the text; its
-        own it says itself."""
-        text = member.word_db.get("text") if isinstance(member, _Value) \
-               else _word(member, "text")
+    def _asked(self, name_list, entry, at, node, value):
+        """RETURN: object, as '_checked', for the 'value' that stands at
+        'node' -- what 'entry' holds, or an item of it."""
+        place = Place(self.file, at.path, at.text(), node.position,
+                      entry.key_position, node)
+        for name in name_list:
+            value, why = self.check_db[name](value, place)
+            if not why: continue
+            for each in [why] if isinstance(why, (str, SpecFault)) else why:
+                self.fault_list.append(place.fault(each) if isinstance(each, str)
+                                       else each)
+            return _ABSENT
+        return value
+
+    def _wrong(self, text, entry, at, node, usual, around=None):
+        """RETURN: _ABSENT. The fault of a wrong value: 'text', the spec's
+        own, where it is not None, else 'usual'. 'around', of a section: the
+        _At it stands in, whose name goes before the text; its own it says
+        itself."""
         if text is not None:
             usual = (around or at).prefix() + at.filled(
                         text, key=entry.key, value=_shown(plain._plain(node)))
@@ -357,42 +422,42 @@ class _Walk:
 
     def _value(self, value, entry, at):
         """RETURN: object, the value of 'entry'; _ABSENT, a fault."""
-        node    = entry.node
-        stated  = plain._plain(node)
-        word_db = value.word_db
-        if _among(stated, word_db.get("or", ())):
+        node   = entry.node
+        stated = plain._plain(node)
+        if _among(stated, _whole_or(value)):
             return tuple(stated) if isinstance(stated, list) else stated
-        if not value.list_f:
-            found = _item(value, stated)
-            if found is not _ABSENT: return found
-            return self._refused(value, entry, at, node)
-        return self._items(value, entry, at)
+        if value.list_f: return self._items(value, entry, at)
+        found = _item(value, stated)
+        if found is not _ABSENT: return found
+        return self._refused(value, entry, at, node)
 
     def _items(self, value, entry, at):
         """RETURN: tuple, the list that 'entry' holds -- one value alone is a
         list of one --; _ABSENT, a fault: one item, or the list, is not what
         the _Value 'value' admits."""
-        node, word_db = entry.node, value.word_db
-        node_list = list(node.item_list) if isinstance(node, ListNode) else [node]
-        item_list = []
-        for each in node_list:
+        node       = entry.node
+        whole_list = _whole_list(value)
+        item_rule  = whole_list[-1].base             # what each item is, a rule
+        check_list = [] if item_rule is None else _check_list(item_rule)
+        once_f     = any(each.word_db.get("once") for each in whole_list)
+        item_list  = []
+        for each in node.item_list if isinstance(node, ListNode) else [node]:
             found = _item(value, plain._plain(each))
             if found is _ABSENT: return self._refused(value, entry, at, each)
-            if word_db.get("once") and _among(found, item_list):
+            if once_f and _among(found, item_list):
                 return self._refused(value, entry, at, each,
                                      "; %s stands twice" % _shown(found))
-            item_list.append(found)
-        if word_db.get("length", len(item_list)) != len(item_list) \
-           or word_db.get("not_empty") and not item_list:
-            return self._refused(value, entry, at, node,
-                                 ", not of %i" % len(item_list)
-                                 if item_list else None)
-        return tuple(item_list)
+            item_list.append(self._asked(check_list, entry, at, each, found))
+        if any(each is _ABSENT for each in item_list): return _ABSENT
+        if _number_fits(value, len(item_list)): return tuple(item_list)
+        return self._refused(value, entry, at, node, ", not of %i" % len(item_list)
+                             if item_list else None, False)
 
-    def _refused(self, value, entry, at, node, more=None):
-        """RETURN: _ABSENT. 'node' is not what the _Value 'value' admits."""
+    def _refused(self, value, entry, at, node, more=None, item_f=True):
+        """RETURN: _ABSENT. 'node' is not what the _Value 'value' admits;
+        'item_f' False: it is the list as a whole that does not fit."""
         if more is None: more = ", not %s" % _shown(plain._plain(node))
-        return self._wrong(value, entry, at, node,
+        return self._wrong(_text_of(value, item_f), entry, at, node,
                            "%s is %s%s" % (at.text(), _what(value), more))
 
     def _section(self, section, entry, at):
@@ -407,7 +472,7 @@ class _Walk:
             node = ObjectNode(node.position,
                               [Entry(short, entry.key_position, node)])
         if not isinstance(node, ObjectNode):
-            return self._wrong(section, entry, at, node,
+            return self._wrong(_word(section, "text"), entry, at, node,
                                "%s is a section: %s { ... }"
                                % (at.text(), key_text(entry.key)), around)
         return self.body(section, node, at, entry)
@@ -419,10 +484,10 @@ class _Walk:
         for item in entry.node.item_list:
             name = item.value if isinstance(item, ScalarNode) else None
             if not isinstance(name, str) or not name:
-                self._wrong(section, entry, at, item, "%s is a list of names, "
+                self._wrong(_word(section, "text"), entry, at, item, "%s is a list of names, "
                             "not %s" % (at.text(), _shown(plain._plain(item))), around)
             elif result.get(name) is not None:
-                self._wrong(section, entry, at, item,
+                self._wrong(_word(section, "text"), entry, at, item,
                             "%s: %s stands twice" % (at.text(), _shown(name)), around)
             else:
                 result.entry_list.append(
@@ -629,14 +694,18 @@ class _Reader:
         self.file, self.check_db = file, check_db
         self.own_tuple    = own_tuple
         self.fault_list   = []
-        self.rule_db      = {}     # name -> _Section
+        self.rule_db      = {}     # name -> _Section | _Value
         self.section_list = []     # of (_Section, its Entry), inner ones first
+        self.value_list   = []     # of _Value
         self.check_list   = []     # of str, in the order of the spec
         self.own_db       = {}     # the program's words: word -> {place: value}
 
     def fault(self, entry, message, kind=E_SpecFault.TYPE):
-        """RETURN: None. The fault stands at the key of 'entry'."""
-        self.fault_list.append(SpecFault(kind, self.file, entry.key_position,
+        """RETURN: None. The fault stands at the key of 'entry', one of its
+        value's kind at the value."""
+        position = entry.node.position if entry.key == "kind" \
+                   and not isinstance(entry.node, ObjectNode) else entry.key_position
+        self.fault_list.append(SpecFault(kind, self.file, position,
                                          message, (), entry.key_position))
 
     def spec(self, document, base_db):
@@ -647,6 +716,8 @@ class _Reader:
             self.rule_db[entry.key] = self._member(entry, "rule")
         root = self._member(document.get("spec"), "")
         for section, entry in self.section_list: self._used(section, entry)
+        for value in self.value_list: self._resolved(value)
+        for value in self.value_list: self._value_checked(value)
         if self.fault_list: return None
         for section, entry in self.section_list: self._joined(section, entry)
         for section, entry in self.section_list: self._names_checked(section, entry)
@@ -685,7 +756,7 @@ class _Reader:
             self._misplaced(entry, ("name_glob", "name_regex"),
                             "a name that the author chooses, '<name>'")
         if "kind" in word_db and outer:
-            return self._value(entry, word_db, name_list)
+            return self._value(entry, word_db, name_list, outer)
         return self._section(entry, word_db, name_list, place_text, outer)
 
     @staticmethod
@@ -709,30 +780,75 @@ class _Reader:
                        % (name, ", ".join(sorted(self.check_db)) or "none was"),
                        E_SpecFault.VOCABULARY)
 
-    def _value(self, entry, word_db, name_list):
-        """RETURN: _Value, the one the words of 'entry' describe."""
-        kind   = word_db["kind"]
-        list_f = isinstance(kind, list)
-        value  = _Value(word_db, list_f, kind[0] if list_f else kind)
+    def _value(self, entry, word_db, name_list, outer):
+        """RETURN: _Value, the one the words of 'entry' describe; what its kind
+        comes to is seen once every rule is read ('_resolved')."""
+        kind  = word_db["kind"]
+        of_f  = isinstance(kind, list)
+        value = _Value(word_db, of_f, kind[0] if of_f else kind, entry)
         for inner in name_list:
             self.fault(inner, "'%s' stands in a value, '%s' states 'kind' => a "
                        "section has names, a value has 'kind'"
                        % (inner.key, entry.key), E_SpecFault.VOCABULARY)
         self._misplaced(entry, _SECTION_WORD_TUPLE, "a section, not of a value")
-        if not list_f:
+        if outer == "rule":
+            self._misplaced(entry, _PLACE_WORD_TUPLE, _ONE_PLACE)
+            if entry.key in _KIND_TEXT_DB:
+                self.fault(entry, "'%s' is a kind of its own => another name for "
+                           "the rule" % entry.key, E_SpecFault.VOCABULARY)
+        self.value_list.append(value)
+        return value
+
+    def _resolved(self, value, open_tuple=()):
+        """RETURN: None. 'value' knows its rule and the kind at the bottom; a
+        fault, where its kind is none, or comes back to itself."""
+        if value.kind is not None: return
+        word = value.kind_word
+        rule = None if word in _KIND_TEXT_DB else self.rule_db.get(word)
+        if isinstance(rule, _Value) and not any(value is each for each in open_tuple):
+            self._resolved(rule, open_tuple + (value,))
+            if value.kind is not None: return          # it came back to itself
+            if value.of_f and rule.list_f:
+                self.fault(value.entry.node.get("kind"), "'%s' is a list already: "
+                           "a list of lists is no kind" % word)
+            value.base, value.kind = rule, rule.kind
+            value.list_f = value.of_f or rule.list_f
+            return
+        value.kind, value.list_f = "any", value.of_f
+        if word in _KIND_TEXT_DB: value.kind = word
+        else: self.fault(value.entry.node.get("kind"), self._no_kind(value, rule))
+
+    def _no_kind(self, value, rule):
+        """RETURN: str, why the word of 'value' is no kind: a section, a rule
+        that came back to itself, or nothing known; 'rule' what has the name."""
+        word = value.kind_word
+        if isinstance(rule, _Value):   return "'%s' is of its own kind" % value.entry.key
+        if isinstance(rule, _Section): return "'%s' is a section => use: [ \"%s\" ]" \
+                                              % (word, word)
+        return "\"%s\" is no kind => %s" % (word, ", ".join(
+                    list(_KIND_TEXT_DB) + [name for name, each in self.rule_db.items()
+                                           if isinstance(each, _Value)]))
+
+    def _value_checked(self, value):
+        """RETURN: None. A fault per word of 'value' that says nothing of its
+        kind, or nothing that makes sense."""
+        entry = value.entry
+        if not value.list_f:
             self._misplaced(entry, _LIST_WORD_TUPLE, "a list, 'kind: [ ... ]'")
         if value.kind not in _NUMBER_KIND_TUPLE:
             self._misplaced(entry, ("constraint",), "a number")
         if value.kind != "string":
             self._misplaced(entry, ("glob", "regex"), "a string")
-            if not list_f: self._misplaced(entry, ("not_empty",), "a string or a list")
-        self._compiled(entry, "regex", word_db)
+            if not value.list_f:
+                self._misplaced(entry, ("not_empty",), "a string or a list")
+        self._compiled(entry, "regex", value.word_db)
         self._constrained(entry, value)
-        for each in word_db.get("one_of", ()):
-            if _of_kind(value.kind, each) is _ABSENT:
+        for each in value.word_db.get("one_of", ()):
+            found = _of_kind(value.kind, each) if value.base is None \
+                    else _item(value.base, each)
+            if found is _ABSENT:
                 self.fault(entry.node.get("one_of"), "'one_of' admits %s, and "
                            "'kind' does not" % _shown(each))
-        return value
 
     def _misplaced(self, entry, word_tuple, what):
         """RETURN: None. A fault per word of the tuple that 'entry' states:
@@ -768,8 +884,7 @@ class _Reader:
                         "beside it")
         self._compiled(entry, "name_regex", word_db)
         if outer in ("", "rule"):
-            self._misplaced(entry, _PLACE_WORD_TUPLE, "one place => state it "
-                            "where the name stands")
+            self._misplaced(entry, _PLACE_WORD_TUPLE, _ONE_PLACE)
         for inner in name_list:
             member = self._member(inner, place_text)
             if not _FREE_RE.match(inner.key): section.member_db[inner.key] = member
@@ -786,6 +901,9 @@ class _Reader:
         for name in section.word_db.get("use", ()):
             rule = self.rule_db.get(name)
             if isinstance(rule, _Section): found.append(rule)
+            elif isinstance(rule, _Value):
+                self.fault(entry.node.get("use"), "'%s' is a value => kind: \"%s\""
+                           % (name, name))
             else: self.fault(entry.node.get("use"), "'%s' is no rule => %s"
                              % (name, ", ".join(self.rule_db) or "rule { %s { } }"
                                                                  % name),
@@ -906,7 +1024,8 @@ class Spec:
         it holds, what it is for; a rule once, under its name."""
         line_list = _printed(self._root, 0)
         for name, rule in self._rule_db.items():
-            line_list += ["", "%s:" % name] + _printed(rule, 1)
+            line_list += ["", _printed_line("%s:" % name, rule, 0)]
+            if isinstance(rule, _Section): line_list += _printed(rule, 1)
         return "".join("%s\n" % line for line in line_list)
 
 
@@ -919,18 +1038,20 @@ def _printed(section, depth):
     if use is not None:
         line_list.append("%s... the names of: %s" % ("    " * depth, ", ".join(use)))
     for name, member in member_list:
-        line_list.append(_printed_line(name, member, depth))
+        line_list.append(_printed_line(name if _FREE_RE.match(name) else
+                                       key_text(name), member, depth))
         if isinstance(member, _Section) and _rule_section(member) is member:
             line_list += _printed(member, depth + 1)
     return line_list
 
 
-def _printed_line(name, member, depth):
-    """RETURN: str, one name: 'port   an integer, 1 to 65535, required -- ...'"""
+def _printed_line(shown, member, depth):
+    """RETURN: str, one name, as 'shown', and what it holds: 'port     an
+    integer, >= 1, <= 65535, REQUIRED -- ...'"""
     word_db   = member.word_db
     part_list = []
     if "gone" in word_db:            part_list.append("GONE: %s" % word_db["gone"])
-    elif isinstance(member, _Value): part_list.append(_what(member))
+    elif isinstance(member, _Value): part_list.append(_what(member, True))
     elif _rule_section(member) is not member:
         part_list.append("as '%s'" % word_db["use"][0])
     elif "short_for" in word_db:
@@ -942,7 +1063,6 @@ def _printed_line(name, member, depth):
     if "check" in word_db: part_list.append("check '%s'" % word_db["check"])
     text = ", ".join(part_list)
     if "doc" in word_db: text += " -- %s" % word_db["doc"]
-    shown = name if _FREE_RE.match(name) else key_text(name)
     return ("%s%-*s %s" % ("    " * depth, max(1, 24 - 4 * depth), shown, text)).rstrip()
 
 

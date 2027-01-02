@@ -4,6 +4,10 @@
     file     rig.spec.hwucon
     file     rig.conf
     console  $ hwucon.check rig.spec.hwucon                             holds
+    file     net.spec.hwucon
+    console  $ printf 'server { listen: 70000, forward: [ 80, 443 ], ad holds
+    file     free.spec.hwucon
+    python   >>> import hwucon                                          holds
     python   >>> import hwucon                                          holds
     python   >>> rig.title                                              holds
     python   >>> print(rig.hosts["alpha"].caps)                         holds
@@ -23,6 +27,8 @@
     spec  offset { kind: "integer", constraint: [ "< 0", "> 100" ] }
     spec  source { kind: "string", glob: [ "*.c", "*.h" ] }
     spec  id { kind: "string", regex: "[a-z][a-z0-9]*" }
+    spec  power { supply { volt { kind: "number" } } }
+    spec  notes { kind: "any" }
     spec  mode { kind: "string", one_of: [ "fast", "safe" ] }
     spec  exit { kind: "integer", constraint: ">= 0, <= 255", or: [ "any" ] }
     spec  tags { kind: [ "string" ] }

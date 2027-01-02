@@ -1,0 +1,97 @@
+--- spec
+    spec {
+        listen  { kind: "port", required: true }
+        forward { kind: [ "port" ], once: true }
+        pair    { kind: [ "port" ], length: 2 }
+        user    { kind: "user-port" }
+        wait    { kind: [ "delay" ] }
+        first   { kind: "delay", one_of: [ 1, 2 ] }
+        path    { kind: "path-list", length: 2 }
+    }
+    rule {
+        user-port { kind: "port", constraint: ">= 1024" }
+        port      { kind: "integer", constraint: ">= 1, <= 65535", doc: "a TCP port" }
+        delay     { kind: "number", constraint: "> 0", or: [ null ] }
+        path-list { kind: [ "string" ], not_empty: true, once: true, glob: "/*" }
+    }
+--- text
+    listen: 22, forward: [ 80, 443 ], pair: [ 1, 2 ], user: 8080, wait: [ 1, null ], first: 2, path: [ "/a", "/b" ]
+  => Document(listen=22, forward=(80, 443), pair=(1, 2), user=8080, wait=(1, None), first=2, path=('/a', '/b'))
+--- text
+    listen: 0
+  => text:1:9: TYPE: 'listen' is an integer, >= 1, <= 65535, not 0
+--- text
+    listen: 1, forward: [ 80, 70000, 80 ]
+  => text:1:27: TYPE: 'forward' is an integer, >= 1, <= 65535, or a list of them, each once, not 70000
+--- text
+    listen: 1, forward: [ 80, 80 ]
+  => text:1:27: TYPE: 'forward' is an integer, >= 1, <= 65535, or a list of them, each once; 80 stands twice
+--- text
+    listen: 1, pair: 5
+  => text:1:18: TYPE: 'pair' is a list of 2, each an integer, >= 1, <= 65535, not of 1
+--- text
+    listen: 1, user: 80
+  => text:1:18: TYPE: 'user' is an integer, >= 1, <= 65535, >= 1024, not 80
+--- text
+    listen: 1, user: 70000
+  => text:1:18: TYPE: 'user' is an integer, >= 1, <= 65535, >= 1024, not 70000
+--- text
+    listen: 1, wait: [ 1, -1 ]
+  => text:1:23: TYPE: 'wait' is a number, > 0, or null, or a list of them, not -1
+--- text
+    listen: 1, first: 3
+  => text:1:19: TYPE: 'first' is one of: 1, 2, not 3
+--- text
+    listen: 1, first: null
+  => text:1:19: TYPE: 'first' is one of: 1, 2, not null
+--- text
+    listen: 1, path: "/a"
+  => text:1:18: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them, not of 1
+--- text
+    listen: 1, path: [ "/a", "b" ]
+  => text:1:26: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them, not "b"
+--- text
+    listen: 1, path: [ "/a", "/a" ]
+  => text:1:26: TYPE: 'path' is a string or a list of them, glob "/*", not empty, each once, 2 of them; "/a" stands twice
+--- text
+
+  => text:1:1: VOCABULARY: states no 'listen' => listen: an integer, >= 1, <= 65535
+--- printed
+    a                        as 'port', REQUIRED
+    b                        as 'port', or a list of them
+    c                        as 'low', or 0
+
+    port:                    an integer, >= 1 -- a TCP port
+
+    low:                     as 'port', < 1024
+
+    caps:
+        a                    as 'port'
+--- spec
+    spec { one { kind: "port", check: "small" }, many { kind: [ "port" ] } }
+    rule { port { kind: "integer", check: "known", text: "'<key>' takes port numbers, not <value>" } }
+--- text
+    one: 5, many: [ 1, 2 ]
+  => Document(one=50, many=(10, 20))
+--- text
+    one: 50
+  => text:1:6: TYPE: 'one': 500 is over 100
+--- text
+    one: "x"
+  => text:1:6: TYPE: 'one' takes port numbers, not "x"
+--- text
+    many: [ 1, 13, 13, 2 ]
+  => text:1:12: TYPE: 'many': not 13
+  => text:1:16: TYPE: 'many': not 13
+--- text
+    many: [ 1, "x" ]
+  => text:1:12: TYPE: 'many' takes port numbers, not "x"
+--- spec
+    spec { notes { kind: "any" }, title { kind: "string" } }
+--- text
+    notes { what: [ 1, "two" ], deep { er: true } }
+  => Document(notes={'what': [1, 'two'], 'deep': {'er': True}}, title=None)
+--- text
+    notes: [ { a: 1 }, 2 ], title: 5
+  => text:1:32: TYPE: 'title' is a string, not 5
+<hwut-end>

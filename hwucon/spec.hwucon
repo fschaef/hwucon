@@ -10,7 +10,7 @@
 spec {
     spec  { required: true, use: [ "entry" ], doc: "the text that is described, from its outermost level"
             unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
-    rule  { doc: "groups that stand in two or more places"
+    rule  { doc: "what stands in two or more places: a section, or a value"
             "<rule>" { use: [ "entry" ]
                        unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" } }
     words { kind: [ "string" ], once: true, doc: "words of the program that uses the spec: admitted everywhere, not looked into" }
@@ -23,9 +23,9 @@ rule {
                         unknown: "'<key>' is no word of a spec => <keys>; a name of the data holds an object: <key> { ... }" }
 
         #  WHAT A VALUE IS
-        kind          { kind: [ "string" ], length: 1,      doc: "in '[ ]': a list of them, where one alone is a list of one"
-                        one_of: [ "string", "integer", "float", "number", "boolean", "any" ]
-                        text: "<value> is no kind => string, integer, float, number, boolean, any; in '[ ]' a list of them" }
+        kind          { kind: [ "string" ], length: 1, not_empty: true
+                        doc: "string, integer, float, number, boolean, any, or a rule; in '[ ]': a list of them, one alone is a list of one"
+                        text: "'kind' names a kind or a rule, in '[ ]' for a list of them, not <value>" }
         or            { kind: [ "any" ],    not_empty: true, doc: "values admitted beside the kind" }
         one_of        { kind: [ "any" ],    not_empty: true, doc: "the only values admitted" }
         constraint    { kind: [ "string" ], not_empty: true, doc: "of a number: '>= 1, <= 9', all of it holds; of a list, one" }
@@ -36,7 +36,7 @@ rule {
         once          { kind: "boolean",                     doc: "no item stands twice" }
 
         #  WHAT A SECTION IS
-        use           { kind: [ "string" ], not_empty: true, once: true, doc: "the rules whose names stand here too" }
+        use           { kind: [ "string" ], not_empty: true, once: true, doc: "the rules, sections, whose names stand here too" }
         short_for     { kind: "string",                      doc: "the name that a value alone, without '{ }', is the value of" }
         list_of_names { kind: "boolean",                     doc: "a list of names reads as one empty section each" }
         name_glob     { kind: [ "string" ], not_empty: true, doc: "of a '<name>': as 'glob', for the name" }

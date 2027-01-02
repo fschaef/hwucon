@@ -1367,6 +1367,7 @@ H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
                                     "boolean" "any"; in '[ ]': a list of them.
                                     'float' takes an integer and makes it a
                                     float, 'number' keeps what stands there
+                                    Or a rule that is a value: H-95
                      or             [ ... ] values admitted beside the kind:
                                     or: [ "any" ], or: [ null ]
                      one_of         [ ... ] the only values admitted
@@ -1376,7 +1377,7 @@ H-93 AN ENTRY WITH 'kind' IS A VALUE, EVERY OTHER IS A SECTION.
      of a list       length, once   so many items; none twice. The words
                                     above hold for each item, 'or' for the
                                     whole
-     of a section    use            [ ... ] rules whose names stand here too
+     of a section    use            [ ... ] sections whose names stand here too
                      short_for      a value without '{ }' is the value of this
                                     name: 'deploy: "x"', deploy { flash: "x" }
                      list_of_names  '[ "a", "b" ]' reads as 'a { }, b { }'
@@ -1400,10 +1401,24 @@ H-94 A NAME THAT THE AUTHOR CHOOSES IS WRITTEN '"<host>"': any number of
      states go before it.
      shown by: spec 'sections', 'names'
 
-H-95 A RULE IS A GROUP THAT STANDS IN TWO OR MORE PLACES. One that stands in
-     one place is written in its place. A rule may hold itself, in one of
-     its names: a tree of any depth.
-     shown by: spec 'rules'
+H-95 A RULE IS A TYPE: WHAT STANDS IN TWO OR MORE PLACES. One that stands in
+     one place is written in its place. It is a section or a value (the
+     latter ruled 2027-01-02), and is named accordingly:
+
+         caps { timeout_sec { kind: "number" } }      limits { use: [ "caps" ] }
+         port { kind: "integer", constraint: ">= 1" } listen { kind: "port" }
+
+     'use' brings the NAMES of one or more sections, beside which a section
+     states its own. A section may hold itself, in one of its names: a tree
+     of any depth.
+     'kind' takes ONE value, in '[ ]' a list of them. WORDS BESIDE IT NARROW:
+     the value is what the rule admits, and fulfils these too. So it may be a
+     rule itself: 'user-port { kind: "port", constraint: ">= 1024" }'. What a
+     rule admits with 'or' is admitted, but where 'one_of' names all there
+     are. Its check is asked first, of each item where it is a list's; its
+     'text' stands where the place states none. A rule that is a list makes a
+     list; a list of lists is no kind.
+     shown by: spec 'rules', 'types'
 
 H-96 WHAT IS READ COMES IN CLASSES MADE FROM THE SPEC, frozen, as the program
      starts; nothing is written to the disk. One class per section, one per

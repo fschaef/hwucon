@@ -1065,6 +1065,11 @@ DECISION  Ruled 2026-08-24 and 2026-12-29, collected in hwut's intend/86. One
           >=, <='", and for a string 'glob' and 'regex', one text or a list,
           a list or-ed. So a list is 'or' for a number too, and in one text
           the comma is 'and' ('hwucon/constraint.py').
+          A RULE IS A TYPE, of a section or of one value (the latter ruled
+          2027-01-02). A section comes by 'use', which brings names; a value by
+          'kind', where it stands like a kind of the language -- and so in
+          '[ ]' too. Words beside it narrow it, they replace nothing: who reads
+          'kind: "port"' knows it is a port.
           WHAT NEEDS CODE is 'check', one hook: a value to keep, or why not.
           Nothing is raised.
           THE NAMES 'VOCABULARY' AND 'TYPE' of its faults are hwut's.
@@ -1084,4 +1089,5 @@ GRAVEYARD Pydantic: it knows no line and column, and turns "5" into 5.
           words, and a 'null' in a pair, for what four signs say. The
           kind as a small language in a string ("integer, 1 to 9"): a second
           grammar, without positions. 'gone' as one list at the end: away from
-          the place it speaks of.
+          the place it speaks of. 'use' for a value too: a list of it could
+          not be said, and 'use' would bring names here and words there.

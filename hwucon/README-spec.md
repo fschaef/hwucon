@@ -126,8 +126,8 @@ Two things are new:
 
 - **`"<host>"` is a name the author chooses.** Any number of them may stand there.
   The word between `< >` is yours.
-- **A `rule` is a group that stands in more than one place**, and `use` puts it
-  there. A group that stands in one place needs no rule: write it where it is.
+- **A `rule` is a type: a part that stands in more than one place.** `use` puts
+  its names there. What stands in one place needs no rule: write it where it is.
 
 A file that fits:
 
@@ -160,6 +160,69 @@ caps:
     memory_mb            an integer, > 0
 ```
 
+## Types
+
+A rule holds either a section or one value. What it is decides how you name it:
+
+```hwucon file=net.spec.hwucon
+spec {
+    server {
+        listen  { kind: "port", required: true }
+        forward { kind: [ "port" ] }
+        admin   { kind: "port", constraint: ">= 1024" }
+        limits  { use: [ "caps" ] }
+    }
+}
+rule {
+    port { kind: "integer", constraint: ">= 1, <= 65535", doc: "a TCP port" }
+    caps { timeout_sec { kind: "number" }, memory_mb { kind: "integer" } }
+}
+```
+
+- **A value type goes into `kind`**, like `"integer"`. In `[ ]` it is a list of
+  them.
+- **A section type goes into `use`.** A section may use several, and add names of
+  its own.
+- **What you add beside a value type narrows it.** `admin` is a port, and at least
+  1024:
+
+```console
+$ printf 'server { listen: 70000, forward: [ 80, 443 ], admin: 80 }\n' > net.conf
+$ hwucon.check net.spec.hwucon net.conf
+net.conf:1:18: TYPE: 'server.listen' is an integer, >= 1, <= 65535, not 70000
+net.conf:1:54: TYPE: 'server.admin' is an integer, >= 1, <= 65535, >= 1024, not 80
+```
+
+A type may build on another type, and a section type may hold itself: a folder in
+a folder.
+
+## Free regions
+
+A section admits the names it states and no other. Where the file shall be free,
+say how free:
+
+```hwucon file=free.spec.hwucon
+spec {
+    env   { path { kind: "string" }, "<variable>" { kind: "string" } }
+    notes { kind: "any" }
+}
+```
+
+- **`env`: free names, each a string.** `"<variable>"` stands beside the fixed name
+  `path`. In Python, `env.path` is the one, `env.variable` a `dict` of the others.
+- **`notes`: free altogether.** Nobody looks into it. You get plain Python data.
+
+```python
+>>> import hwucon
+>>> with open("free.spec.hwucon", "rb") as stream:
+...     spec, faults = hwucon.parse_spec(stream, "free.spec.hwucon")
+>>> free, faults = spec.parse('env { path: "bin", HOME: "/h" }, notes { a: [ 1, "two" ] }', "my.conf")
+>>> free.env.variable
+{'HOME': '/h'}
+>>> free.notes
+{'a': [1, 'two']}
+```
+
 ## Which word do I need?
 
 | To say | Write |
@@ -169,6 +232,8 @@ caps:
 | outside of bounds: either one holds | `offset { kind: "integer", constraint: [ "< 0", "> 100" ] }` |
 | a file name of some form | `source { kind: "string", glob: [ "*.c", "*.h" ] }` |
 | a text of some form | `id { kind: "string", regex: "[a-z][a-z0-9]*" }` |
+| a whole section inside another | `power { supply { volt { kind: "number" } } }` |
+| anything at all | `notes { kind: "any" }` |
 | one of these words | `mode { kind: "string", one_of: [ "fast", "safe" ] }` |
 | a number, or a special word beside it | `exit { kind: "integer", constraint: ">= 0, <= 255", or: [ "any" ] }` |
 | a list; of two; none twice | `tags { kind: [ "string" ] }`, `pair { kind: [ "string" ], length: 2 }`, `keys { kind: [ "string" ], once: true }` |

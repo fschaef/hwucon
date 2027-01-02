@@ -3,7 +3,7 @@
 #
 # @hwut {
 #     title:   "A spec: what a text may hold, said in a text, and a text held against it"
-#     choices: ["guide", "readme", "itself", "values", "sections", "names", "rules",
+#     choices: ["guide", "readme", "itself", "values", "sections", "names", "rules", "types",
 #               "records", "checks", "faulty", "mutated"]
 #     requirements: ["test_writing_support.python.hwucon_spec"]
 # }
@@ -28,6 +28,10 @@ CHOICES: guide     'README-spec.md', every example of it: the files written
                    free one; a file name that was read as a path.
          rules     one rule in three places is one class; a rule that holds
                    itself; two rules in one section.
+         types     a rule that is a value: 'kind: "port"', a list of them, one
+                   narrowed by another, one that is a list; its text, its
+                   check, what it admits beside; 'any', a region nobody looks
+                   into.
          records   the classes, 'None' for what is not stated, places, bases,
                    the program's own words; a text that does not parse.
          checks    the program's functions: a value made, one refused, several
@@ -307,6 +311,47 @@ rule { toolbox { "<tool>" { call { kind: "string" }, toolbox { use: [ "toolbox" 
          'toolbox { dev { toolbox { gcc { call: "gcc" } } } }')
 
 
+def test_types():
+    """RETURN: None. A value that is described once and stands in many places."""
+    held("""spec {
+    listen  { kind: "port", required: true }
+    forward { kind: [ "port" ], once: true }
+    pair    { kind: [ "port" ], length: 2 }
+    user    { kind: "user-port" }
+    wait    { kind: [ "delay" ] }
+    first   { kind: "delay", one_of: [ 1, 2 ] }
+    path    { kind: "path-list", length: 2 }
+}
+rule {
+    user-port { kind: "port", constraint: ">= 1024" }
+    port      { kind: "integer", constraint: ">= 1, <= 65535", doc: "a TCP port" }
+    delay     { kind: "number", constraint: "> 0", or: [ null ] }
+    path-list { kind: [ "string" ], not_empty: true, once: true, glob: "/*" }
+}""", 'listen: 22, forward: [ 80, 443 ], pair: [ 1, 2 ], user: 8080, wait: [ 1, null ], first: 2, path: [ "/a", "/b" ]',
+      'listen: 0', 'listen: 1, forward: [ 80, 70000, 80 ]', 'listen: 1, forward: [ 80, 80 ]',
+      'listen: 1, pair: 5', 'listen: 1, user: 80', 'listen: 1, user: 70000', 'listen: 1, wait: [ 1, -1 ]',
+      'listen: 1, first: 3', 'listen: 1, first: null',
+      'listen: 1, path: "/a"', 'listen: 1, path: [ "/a", "b" ]', 'listen: 1, path: [ "/a", "/a" ]', '')
+    print("--- printed")
+    shown(spec_of("""spec { a { kind: "port", required: true }, b { kind: [ "port" ] }, c { kind: "low", or: [ 0 ] } }
+rule { port { kind: "integer", constraint: ">= 1", doc: "a TCP port" }, low { kind: "port", constraint: "< 1024" }
+       caps { a { kind: "port" } } }""").printed())
+    def known(value, place):
+        """RETURN: (int, None), ten times the value; (None, str), it is 13."""
+        if value == 13: return None, "%s: not 13" % place.said
+        return 10 * value, None
+    def small(value, place):
+        """RETURN: (int, None); (None, str), what the rule's own check made of
+        the value is over 100."""
+        return (value, None) if value <= 100 else (None, "%s: %s is over 100" % (place.said, value))
+    held("""spec { one { kind: "port", check: "small" }, many { kind: [ "port" ] } }
+rule { port { kind: "integer", check: "known", text: "'<key>' takes port numbers, not <value>" } }""",
+         'one: 5, many: [ 1, 2 ]', 'one: 50', 'one: "x"', 'many: [ 1, 13, 13, 2 ]', 'many: [ 1, "x" ]',
+         check_db={"known": known, "small": small})
+    held('spec { notes { kind: "any" }, title { kind: "string" } }',
+         'notes { what: [ 1, "two" ], deep { er: true } }', 'notes: [ { a: 1 }, 2 ], title: 5')
+
+
 class Limits:
     """What a program adds to the records of a section."""
     def over(self, second_n):
@@ -411,6 +456,13 @@ FAULTY = (
     'spec { a { kind: "string", regex: [ "a", "(" ] } }',
     'spec { a { kind: "string", name_glob: "a*" } }',
     'spec { a { use: [ "nope" ] } }',
+    'spec { a { use: [ "port" ] } }\nrule { port { kind: "integer" } }',
+    'spec { a { kind: "caps" } }\nrule { caps { x { kind: "string" } } }',
+    'spec { a { kind: "prt" } }\nrule { port { kind: "integer" }, caps { } }',
+    'spec { a { kind: "b" } }\nrule { b { kind: "c" }, c { kind: "b" }, d { kind: "d" } }',
+    'spec { a { kind: [ "names" ] } }\nrule { names { kind: [ "string" ] } }',
+    'spec { a { kind: "port", glob: "x", one_of: [ 5, "x", 0 ] } }\nrule { port { kind: "integer", constraint: "> 0" } }',
+    'rule { string { kind: "integer" }, port { kind: "integer", required: true } }\nspec { }',
     'spec { a { use: [ "r" ] } }\nrule { r { use: [ "r" ] } }',
     'spec { use: [ "r", "s" ] }\nrule { r { x { kind: "string" } }, s { x { kind: "string" } } }',
     'spec { use: [ "r" ] }\nrule { r { required: true } }',
@@ -434,6 +486,12 @@ def test_faulty():
         print("  => %s" % ("a spec" if spec else "no spec"))
 
 
+TYPED_SPEC = """spec { a { kind: "port" }, b { kind: [ "port" ], length: 2 }, c { kind: "names", one_of: [ "x" ] }
+       d { kind: "low", constraint: "> 5", or: [ null ] }, e { use: [ "both" ] } }
+rule { port { kind: "integer", constraint: ">= 1" }, low { kind: "port", constraint: "< 9" }
+       names { kind: [ "string" ], once: true }, both { f { kind: "low" }, g { use: [ "both" ] } } }"""
+
+
 def mutated(text, stream):
     """RETURN: str, 'text' with one to three places broken."""
     for _ in range(stream.randint(1, 3)):
@@ -452,8 +510,9 @@ def test_mutated():
     stream = random.Random(67)
     spec   = spec_of(spec_text)
     clean_n = placeless_n = 0
+    source = (spec_text, of_spec, TYPED_SPEC)
     for k in range(3000):
-        _, fault_list = hwucon.parse_spec(mutated(of_spec if k % 2 else spec_text, stream), "spec")
+        _, fault_list = hwucon.parse_spec(mutated(source[k % 3], stream), "spec")
         clean_n     += not fault_list
         placeless_n += any(fault.position is None for fault in fault_list)
     for _ in range(3000):
@@ -473,6 +532,7 @@ HwutRunner(sys.argv,
     "sections": test_sections,
     "names":    test_names,
     "rules":    test_rules,
+    "types":    test_types,
     "records":  test_records,
     "checks":   test_checks,
     "faulty":   test_faulty,
